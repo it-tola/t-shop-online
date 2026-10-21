@@ -1,8 +1,12 @@
 package com.tola.rupp.kh.store.SkinCareStore.service.serviceImpl;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.tola.rupp.kh.store.SkinCareStore.Repository.AuditRepository;
 import com.tola.rupp.kh.store.SkinCareStore.common.entity.AuditLog;
+import com.tola.rupp.kh.store.SkinCareStore.common.entity.BaseEntity;
 import com.tola.rupp.kh.store.SkinCareStore.common.enums.AuditActions;
 import com.tola.rupp.kh.store.SkinCareStore.util.SecurityUtil;
 import lombok.RequiredArgsConstructor;
@@ -10,13 +14,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.lang.reflect.Method;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.time.temporal.Temporal;
+import java.util.*;
 
 @Slf4j
 @Service
@@ -25,6 +30,16 @@ public class AuditServiceImpl {
     private final AuditRepository auditRepository;
     private final ObjectMapper objectMapper;
     private final SecurityUtil securityUtil;
+    private final ObjectMapper auditObjectMapper = createAuditObjectMapper();
+
+    private static ObjectMapper createAuditObjectMapper() {
+        ObjectMapper mapper = new ObjectMapper();
+        mapper.registerModule(new JavaTimeModule());
+        mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        mapper.disable(SerializationFeature.FAIL_ON_EMPTY_BEANS);
+        mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        return mapper;
+    }
 
     @Transactional(readOnly = true)
     public Page<AuditLog> getMyAuditLogs(Pageable pageable) {
@@ -53,6 +68,7 @@ public class AuditServiceImpl {
         saveWithArgs(auditActions, module, description, oldData, newData, result, null);
     }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void saveWithArgs(AuditActions auditActions, String module, String description, Object oldData, Object newData, Object result, Object[] args) {
         try {
             UUID userId = securityUtil.getUserId();
@@ -91,7 +107,7 @@ public class AuditServiceImpl {
                     .oldData(toJson(oldData))
                     .createdAt(LocalDateTime.now())
                     .build();
-            auditRepository.save(auditLog);
+            auditRepository.saveAndFlush(auditLog);
         } catch (Exception e) {
             log.error("Error saving audit log", e);
         }
@@ -107,12 +123,75 @@ public class AuditServiceImpl {
         if (data == null) {
             return null;
         }
-        try {
-            return objectMapper.writeValueAsString(data);
-        } catch (Exception e) {
-            log.warn("Could not serialize audit data to JSON: {}", e.getMessage());
-            return String.valueOf(data);
+        if (data instanceof String str) {
+            str = str.trim();
+            if ((str.startsWith("{") && str.endsWith("}")) || (str.startsWith("[") && str.endsWith("]"))) {
+                return str;
+            }
+            try {
+                return auditObjectMapper.writeValueAsString(str);
+            } catch (Exception e) {
+                return "{}";
+            }
         }
+        // 1. Try direct serialization with auditObjectMapper
+        try {
+            return auditObjectMapper.writeValueAsString(data);
+        } catch (Exception e) {
+            log.debug("Direct audit JSON serialization failed ({}), extracting properties safely", e.getMessage());
+        }
+
+        // 2. Safe property extraction for JPA entities / proxies / circular references
+        try {
+            Map<String, Object> props = extractSimpleProperties(data);
+            return auditObjectMapper.writeValueAsString(props);
+        } catch (Exception e) {
+            log.warn("Property extraction for audit JSON failed: {}", e.getMessage());
+        }
+
+        // 3. Fallback guaranteed to be valid JSON
+        try {
+            Map<String, String> fallback = Map.of(
+                    "type", data.getClass().getSimpleName(),
+                    "summary", String.valueOf(data)
+            );
+            return auditObjectMapper.writeValueAsString(fallback);
+        } catch (Exception e) {
+            return "{}";
+        }
+    }
+
+    private Map<String, Object> extractSimpleProperties(Object obj) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        if (obj == null) return map;
+        for (Method method : obj.getClass().getMethods()) {
+            if (method.getParameterCount() == 0 && method.getName().startsWith("get") && !"getClass".equals(method.getName())) {
+                String name = method.getName().substring(3);
+                if (name.isEmpty()) continue;
+                String propName = Character.toLowerCase(name.charAt(0)) + name.substring(1);
+                try {
+                    Object val = method.invoke(obj);
+                    if (val == null) {
+                        map.put(propName, null);
+                    } else if (val instanceof Number || val instanceof String || val instanceof Boolean ||
+                               val instanceof UUID || val instanceof Temporal) {
+                        map.put(propName, val);
+                    } else if (val instanceof Enum<?> e) {
+                        map.put(propName, e.name());
+                    } else if (val instanceof BaseEntity) {
+                        try {
+                            Method getId = val.getClass().getMethod("getId");
+                            map.put(propName + "Id", getId.invoke(val));
+                        } catch (Exception ignored) {
+                            map.put(propName, val.getClass().getSimpleName());
+                        }
+                    } else if (val instanceof Collection<?> col) {
+                        map.put(propName + "Count", col.size());
+                    }
+                } catch (Exception ignored) {}
+            }
+        }
+        return map;
     }
 
     private UUID extractEntityId(Object result) {

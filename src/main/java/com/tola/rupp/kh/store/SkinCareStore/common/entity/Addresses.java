@@ -18,4 +18,5 @@ public class Addresses extends BaseEntity {
 
     @Column(name = "address_name")
     private String address;
+
 }

@@ -38,7 +38,6 @@ public record PayWayCheckTransactionResponse(Data data, Status status) {
             String transactionDate
     ) {
     }
-
     public record Status(
 
             String code,

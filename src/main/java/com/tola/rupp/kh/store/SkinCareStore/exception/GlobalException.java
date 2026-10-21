@@ -19,6 +19,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -131,16 +133,95 @@ public class GlobalException {
     // 409 - Database constraint
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse<Void>> handleDataIntegrity(DataIntegrityViolationException ex) {
-        String message = "Duplicate entry — this record already exists.";
-        if (ex.getMessage() != null && ex.getMessage().contains("uq_product_supplier")) {
-            message = "This product already exists for the given supplier.";
+        String root = ex.getMostSpecificCause() != null ? ex.getMostSpecificCause().getMessage() : ex.getMessage();
+        log.error("Data integrity violation: {}", root, ex);
+
+        String message = parseDataIntegrityMessage(root);
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.error(HttpStatus.CONFLICT, message));
+    }
+
+    private String parseDataIntegrityMessage(String root) {
+        if (root == null || root.isBlank()) {
+            return "Data integrity violation.";
         }
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(ErrorResponse.error(
-                        HttpStatus.CONFLICT,
-                        message
-                ));
+
+        String lower = root.toLowerCase();
+
+        // 1. Specific known constraints
+        if (lower.contains("uq_product_supplier")) {
+            return "This product already exists for the given supplier.";
+        }
+        if (lower.contains("tbl_products_product_name_key")) {
+            return "A product with this name already exists.";
+        }
+        if (lower.contains("tbl_brands_brand_slug_key")) {
+            return "A brand with this slug already exists.";
+        }
+        if (lower.contains("tbl_brands_brand_name_key")) {
+            return "A brand with this name already exists.";
+        }
+        if (lower.contains("tbl_categories_slug") || lower.contains("idx_category_slug")) {
+            return "A category with this slug already exists.";
+        }
+        if (lower.contains("tbl_users_email_key")) {
+            return "This email address is already registered.";
+        }
+        if (lower.contains("tbl_users_phone_number_key")) {
+            return "This phone number is already registered.";
+        }
+        if (lower.contains("tbl_product_code_barcode_key")) {
+            return "This barcode already exists.";
+        }
+
+        // 2. Extract duplicate key details (e.g. Key (product_name)=(Serum) already exists)
+        Matcher dupMatcher = Pattern.compile("Key \\((.*?)\\)=\\((.*?)\\) already exists", Pattern.CASE_INSENSITIVE).matcher(root);
+        if (dupMatcher.find()) {
+            String field = dupMatcher.group(1);
+            String value = dupMatcher.group(2);
+            return "Duplicate entry: " + field + " '" + value + "' already exists.";
+        }
+
+        // 3. Extract null value in column (e.g. null value in column "brand_slug" of relation "tbl_brands" violates not-null constraint)
+        Matcher nullMatcher = Pattern.compile("null value in column \"(.*?)\"", Pattern.CASE_INSENSITIVE).matcher(root);
+        if (nullMatcher.find()) {
+            String column = nullMatcher.group(1);
+            return "Field '" + column + "' is required and cannot be null.";
+        }
+
+        // 4. Value too long for column (e.g. value too long for type character varying(50))
+        Matcher lengthMatcher = Pattern.compile("value too long for type character varying\\((\\d+)\\)", Pattern.CASE_INSENSITIVE).matcher(root);
+        if (lengthMatcher.find()) {
+            String maxLen = lengthMatcher.group(1);
+            return "Input value is too long (maximum length allowed is " + maxLen + " characters).";
+        }
+
+        // 5. Foreign key constraint
+        Matcher fkMatcher = Pattern.compile("Key \\((.*?)\\)=\\((.*?)\\) is not present in table \"(.*?)\"", Pattern.CASE_INSENSITIVE).matcher(root);
+        if (fkMatcher.find()) {
+            String field = fkMatcher.group(1);
+            String value = fkMatcher.group(2);
+            String table = fkMatcher.group(3);
+            return "Referenced record not found: " + field + " '" + value + "' does not exist in " + table + ".";
+        }
+
+        if (lower.contains("foreign key")) {
+            return "This record references, or is referenced by, another record that cannot be linked.";
+        }
+        if (lower.contains("duplicate") || lower.contains("unique")) {
+            return "Duplicate entry — this record already exists.";
+        }
+        if (lower.contains("null")) {
+            return "A required field is missing.";
+        }
+
+        // 6. Clean up raw PostgreSQL error message
+        String clean = root.replace("ERROR: ", "").trim();
+        int newlineIndex = clean.indexOf('\n');
+        if (newlineIndex > 0) {
+            clean = clean.substring(0, newlineIndex).trim();
+        }
+        return "Data integrity violation: " + clean;
     }
 
     // 504 - Async timeout

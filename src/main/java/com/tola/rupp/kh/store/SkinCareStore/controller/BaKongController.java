@@ -1,12 +1,8 @@
 package com.tola.rupp.kh.store.SkinCareStore.controller;
 
-import com.tola.rupp.kh.store.SkinCareStore.dto.request.CheckoutRequest;
-import com.tola.rupp.kh.store.SkinCareStore.dto.response.CheckoutResponse;
-import com.tola.rupp.kh.store.SkinCareStore.dto.response.PaymentStatusResponse;
 import com.tola.rupp.kh.store.SkinCareStore.security.ratelimit.RateLimit;
 import com.tola.rupp.kh.store.SkinCareStore.dto.BaKongDto;
 import com.tola.rupp.kh.store.SkinCareStore.service.BaKongService;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;

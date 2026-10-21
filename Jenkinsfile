@@ -3,7 +3,7 @@ pipeline {
 
     environment {
         APP_NAME = 'skincare-store-api'
-        PORT = '8080'
+        PORT = '8089' // Changed from 8080 to 8089 to avoid port conflicts
     }
 
     stages {

@@ -10,9 +10,12 @@ import java.util.UUID;
 public interface AddToCartService {
 
     void addToCart(AddToCardDto addToCardDto);
+
     void clearActiveCartItems(User user);
+
     List<OrderCartItemDto> getCartItems(UUID userId);
 
     List<OrderCartItemDto> getOrderCartItemDetails();
+
     List<OrderCartItemDto> getOrderCartItemDetailsByUser(UUID userId);
 }

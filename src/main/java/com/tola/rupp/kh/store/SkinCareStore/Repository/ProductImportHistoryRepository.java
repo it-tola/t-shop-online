@@ -23,4 +23,5 @@ public interface ProductImportHistoryRepository extends JpaRepository<ProductImp
     @NonNull
     Optional<ProductImportHistory> findById(@NonNull UUID id);
 
+    Optional<ProductImportHistory> findByProductIdAndSupplierId(UUID productId, UUID supplierId);
 }

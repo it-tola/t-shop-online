@@ -1,6 +1,7 @@
 package com.tola.rupp.kh.store.SkinCareStore.controller;
 
 import com.tola.rupp.kh.store.SkinCareStore.Mapper.BrandMapper;
+import com.tola.rupp.kh.store.SkinCareStore.audit.annotation.EncryptResponse;
 import com.tola.rupp.kh.store.SkinCareStore.common.entity.Brand;
 import com.tola.rupp.kh.store.SkinCareStore.data.SingleResponse;
 import com.tola.rupp.kh.store.SkinCareStore.dto.BrandDto;
@@ -32,6 +33,7 @@ public class BrandController {
                          ,response));
     }
 
+    @EncryptResponse
     @GetMapping
     public ResponseEntity<SingleResponse<List<BrandDto>>> retrieved(@RequestParam Boolean status){
         List<Brand> brands = brandService.findAll(status);

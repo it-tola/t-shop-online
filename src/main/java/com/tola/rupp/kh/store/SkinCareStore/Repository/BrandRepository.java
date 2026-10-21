@@ -16,4 +16,10 @@ public interface BrandRepository extends JpaRepository<Brand , UUID> {
 
     @NonNull Optional<Brand> findById(@NonNull UUID id);
 
+    boolean existsByNameIgnoreCase(String name);
+    boolean existsBySlug(String slug);
+
+    boolean existsByNameIgnoreCaseAndIdNot(String name, UUID id);
+    boolean existsBySlugAndIdNot(String slug, UUID id);
+
 }

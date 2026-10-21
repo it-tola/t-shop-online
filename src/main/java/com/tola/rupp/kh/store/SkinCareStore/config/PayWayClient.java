@@ -26,7 +26,7 @@ public class PayWayClient {
      */
     public String purchase(MultiValueMap<String, Object> form) {
         return restClient.post()
-                .uri("/api/payment-gateway/v1/payments/purchase")
+                .uri("api/payment-gateway/v1/payments/purchase")
                 .contentType(MediaType.MULTIPART_FORM_DATA)
                 .accept(MediaType.TEXT_HTML)
                 .body(form)
@@ -40,7 +40,7 @@ public class PayWayClient {
      */
     public PayWayQrPurchaseResponse purchaseQr(MultiValueMap<String, Object> form) {
         return restClient.post()
-                .uri("/api/payment-gateway/v1/payments/purchase")
+                .uri("api/payment-gateway/v1/payments/purchase")
                 .contentType(MediaType.MULTIPART_FORM_DATA)
                 .accept(MediaType.APPLICATION_JSON)
                 .body(form)
@@ -62,11 +62,12 @@ public class PayWayClient {
         );
 
         return restClient.post()
-                .uri("/api/payment-gateway/v1/payments/check-transaction-2")
+                .uri("api/payment-gateway/v1/payments/check-transaction-2")
                 .contentType(MediaType.APPLICATION_JSON)
                 .accept(MediaType.APPLICATION_JSON)
                 .body(body)
                 .retrieve()
                 .body(PayWayCheckTransactionResponse.class);
     }
+
 }

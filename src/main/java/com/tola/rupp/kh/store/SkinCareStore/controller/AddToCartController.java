@@ -16,17 +16,18 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AddToCartController {
     private final AddToCartService addToCartService;
+
     @PostMapping
-    public ResponseEntity<SingleResponse<?>> addToCart(@RequestBody AddToCardDto dto) {
+    public ResponseEntity<SingleResponse<List<OrderCartItemDto>>> addToCart(@RequestBody AddToCardDto dto) {
         addToCartService.addToCart(dto);
+        List<OrderCartItemDto> items = addToCartService.getCartItems(dto.getUserId());
         return ResponseEntity
-                .ok(SingleResponse
-                        .success("Added to cart successfully",null));
+                .ok(SingleResponse.success("Added to cart successfully", items));
     }
-    @GetMapping("/{id}")
-    public ResponseEntity<SingleResponse<List<OrderCartItemDto>>> getData(@PathVariable UUID id) {
+    @GetMapping("/{userId}")
+    public ResponseEntity<SingleResponse<List<OrderCartItemDto>>> getData(@PathVariable UUID userId) {
         return ResponseEntity
-                .ok(SingleResponse.success("get successfully", addToCartService.getCartItems(id)));
+                .ok(SingleResponse.success("get successfully", addToCartService.getCartItems(userId)));
     }
 
     @GetMapping
@@ -35,7 +36,7 @@ public class AddToCartController {
                 .ok(SingleResponse.success("retrieved data successfully ",addToCartService.getOrderCartItemDetails()));
     }
 
-        @GetMapping("/user/{userId}")
+    @GetMapping("/user/{userId}")
     public ResponseEntity<SingleResponse<List<OrderCartItemDto>>> getByUser(@PathVariable UUID userId) {
         return ResponseEntity
                 .ok(SingleResponse.success("data is retrieved by user ",addToCartService.getOrderCartItemDetailsByUser(userId)));

@@ -47,9 +47,7 @@ public class PayWayPaymentController {
      * POST /payments/payway/purchase
      */
     @PostMapping("/purchase")
-    public ResponseEntity<SingleResponse<PayWayPurchaseResponse>> purchase(
-            @Valid @RequestBody PayWayPurchaseRequest request
-    ) {
+    public ResponseEntity<SingleResponse<PayWayPurchaseResponse>> purchase(@Valid @RequestBody PayWayPurchaseRequest request) {
         log.info("Initiating PayWay purchase for orderId: {}", request.orderId());
         PayWayPurchaseResponse response = service.createPurchase(request);
 
@@ -65,16 +63,10 @@ public class PayWayPaymentController {
      * MUST be publicly accessible (no JWT/auth filter).
      * Accepts both JSON and Form-UrlEncoded/Multipart formats.
      */
-    @PostMapping(value = "/callback", consumes = {
-            MediaType.APPLICATION_JSON_VALUE,
-            MediaType.APPLICATION_FORM_URLENCODED_VALUE,
-            MediaType.MULTIPART_FORM_DATA_VALUE
-    })
-    public ResponseEntity<SingleResponse<Map<String, Object>>> callback(
-            @RequestBody(required = false) String rawBody,
-            @RequestParam(required = false) Map<String, String> formParams,
-            @RequestHeader(value = "X-PAYWAY-HMAC-SHA512", required = false) String signature
-    ) {
+    @PostMapping(value = "/callback", consumes = {MediaType.APPLICATION_JSON_VALUE, MediaType.APPLICATION_FORM_URLENCODED_VALUE, MediaType.MULTIPART_FORM_DATA_VALUE})
+    public ResponseEntity<SingleResponse<Map<String, Object>>> callback(@RequestBody(required = false) String rawBody,
+            @RequestParam(required = false) Map<String, String> formParams, @RequestHeader(value = "X-PAYWAY-HMAC-SHA512", required = false) String signature) {
+
         log.info("PayWay callback received. Signature header: {}", signature);
 
         try {

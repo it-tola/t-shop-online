@@ -99,19 +99,37 @@ public class OrderServiceImpl implements OrderService {
         return List.of();
     }
 
+
     @Override
     @Transactional(readOnly = true)
     public List<ReportOrderDto> getOrderReport() {
+        // 1. This now gets everything (User, Items, Product, Payment, Method) in ONE query
         return orderRepository.findAllByOrderByCreatedAtDesc()
                 .stream()
                 .flatMap(order -> {
-                    Payment payment = paymentRepository.findByOrder(order).orElse(null);
+                    // 2. Access the payment directly from the 'order' object (No DB call here!)
+                    Payment payment = order.getPayment();
                     PaymentMethod paymentMethod = (payment != null) ? payment.getPaymentMethod() : null;
+
                     return order.getOrderItemDetails().stream()
                             .map(item -> reportOrderMapper.toDto(order, item, payment, paymentMethod));
                 })
                 .toList();
     }
+
+//    @Override
+//    @Transactional(readOnly = true)
+//    public List<ReportOrderDto> getOrderReport() {
+//        return orderRepository.findAllByOrderByCreatedAtDesc()
+//                .stream()
+//                .flatMap(order -> {
+//                    Payment payment = paymentRepository.findByOrder(order).orElse(null);
+//                    PaymentMethod paymentMethod = (payment != null) ? payment.getPaymentMethod() : null;
+//                    return order.getOrderItemDetails().stream()
+//                            .map(item -> reportOrderMapper.toDto(order, item, payment, paymentMethod));
+//                })
+//                .toList();
+//    }
 
     @Override
     @Transactional(readOnly = true)

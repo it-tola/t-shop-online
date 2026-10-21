@@ -26,6 +26,40 @@ app:
     allow-credentials: true
     max-age: 3600
 spring:
+
+
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: namtola4444@gmail.com
+    password: fxxg uobb nqeh iixv
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+          connectiontimeout: 5000
+          timeout: 3000
+          writetimeout: 5000
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      properties:
+        max.block.ms: 5000   # fail fast if Kafka is down, instead of hanging 60s
+    consumer:
+      group-id: store-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: com.tola.rupp.kh.store.SkinCareStore
+        spring.json.use.type.headers: false
+        spring.json.value.default.type: com.tola.rupp.kh.store.SkinCareStore.event.OrderPlacedEvent
   datasource:
 #    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/app}
 #    username: ${SPRING_DATASOURCE_USERNAME:postgres}
@@ -38,16 +72,14 @@ spring:
     url: ${DB_URL:jdbc:postgresql://ep-late-scene-axw3m0sg-pooler.c-4.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require}
     username: ${DB_USER:neondb_owner}
     password: ${DB_PASSWORD:npg_eYLDSOc05pdI}
-#    url: jdbc:postgresql://localhost:14333/skin_care_store
-#    username: skinCareStore
-#    password: skinCareStore
     driver-class-name: org.postgresql.Driver
     hikari:
-      maximum-pool-size: 30
-      minimum-idle: 10
-      idle-timeout: 30000
-      max-lifetime: 1800000
-      connection-timeout: 3000
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      initialization-fail-timeout: -1   # don't crash startup if DB is still waking
+      idle-timeout: 120000
+      max-lifetime: 600000
 
   mvc:
     async:
@@ -103,7 +135,8 @@ bakong:
   merchant-city: Phnom Penh
 payway:
   # Sandbox. Swap for the production host + production keys when ABA gives you live credentials.
-  base-url: https://checkout-sandbox.payway.com.kh
+  base-url: https://checkout-sandbox.payway.com.kh/
+#  base-url: https://checkout.payway.com.kh/
   merchant-id: ${PAYWAY_MERCHANT_ID:ec478715}      # e.g. ec000002 (from the sandbox email)
   api-key: ${PAYWAY_API_KEY:1c6251cdbe1952e76438967aa1451f57009366d7}              # the API key from the same email. Never commit it.
 
@@ -136,7 +169,8 @@ logging:
     org.springframework.web: DEBUG
     org.springframework.boot.web.servlet.support: DEBUG
     org.hibernate.SQL: DEBUG
-
+    org.hibernate.orm.jdbc.bind: TRACE      # Hibernate 6+ (Spring Boot 3.x)
+    # org.hibernate.type.descriptor.sql.BasicBinder: TRACE   # use this instead on Hibernate 5
 telegram:
   bot:
     enabled: ${TELEGRAM_BOT_ENABLED:false}

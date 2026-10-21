@@ -53,6 +53,7 @@ public class ProductReviewServiceImpl implements ProductReviewService {
                     ProductReview created = reviewMapper.toEntity(request);
                     created.setProduct(product);
                     created.setUser(user);
+                    created.setIsActive(true);
                     return created;
                 });
 

@@ -10,6 +10,7 @@ import org.springframework.data.jpa.domain.Specification;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Logger;
 
 @RequiredArgsConstructor
 public class ProductSpecification implements Specification<Product> {
@@ -45,4 +46,14 @@ public class ProductSpecification implements Specification<Product> {
 
         return cb.and(wordPredicates.toArray(new Predicate[0]));
     }
+
+    public static Specification<Product> hastcategory(){
+        return (root, query, criteriaBuilder) ->{
+            if (query.getResultType() != Logger.class){
+                root.fetch("category",JoinType.INNER);
+            }
+            return criteriaBuilder.isNotNull(root.get("category"));
+        };
+    }
+
 }

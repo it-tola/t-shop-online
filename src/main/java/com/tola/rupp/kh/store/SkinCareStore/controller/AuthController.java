@@ -3,6 +3,8 @@ package com.tola.rupp.kh.store.SkinCareStore.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tola.rupp.kh.store.SkinCareStore.data.MultipleResponse;
 import com.tola.rupp.kh.store.SkinCareStore.dto.auth.*;
+import com.tola.rupp.kh.store.SkinCareStore.dto.auth.EmailOtpRequest;
+import com.tola.rupp.kh.store.SkinCareStore.dto.auth.EmailOtpVerifyRequest;
 import com.tola.rupp.kh.store.SkinCareStore.security.ratelimit.RateLimit;
 import com.tola.rupp.kh.store.SkinCareStore.data.SingleResponse;
 import com.tola.rupp.kh.store.SkinCareStore.dto.request.GoogleLoginRequest;
@@ -77,6 +79,22 @@ public class AuthController {
     public ResponseEntity<SingleResponse<Void>> verifyOtp(@Valid @RequestBody OtpVerifyRequest otpVerifyRequest) {
         authService.verifyOtp(otpVerifyRequest);
         return ResponseEntity.ok(SingleResponse.success("OTP verified successfully.", null));
+    }
+
+    // ─── Email OTP ────────────────────────────────────────────────────────────
+
+    @PostMapping("otp/email/send")
+    @RateLimit(capacity = 3, refillTokens = 3, refillSeconds = 300)
+    public ResponseEntity<SingleResponse<Void>> sendEmailOtp(@Valid @RequestBody EmailOtpRequest request) {
+        authService.sendEmailOtp(request);
+        return ResponseEntity.ok(SingleResponse.success("OTP sent to " + request.getEmail() + ". Valid for 5 minutes.", null));
+    }
+
+    @PostMapping("otp/email/verify")
+    @RateLimit(capacity = 5, refillTokens = 5, refillSeconds = 60, keyType = RateLimit.KeyType.IP)
+    public ResponseEntity<SingleResponse<Void>> verifyEmailOtp(@Valid @RequestBody EmailOtpVerifyRequest request) {
+        authService.verifyEmailOtp(request);
+        return ResponseEntity.ok(SingleResponse.success("Email OTP verified. Account is now active.", null));
     }
 
     @PostMapping("/google")

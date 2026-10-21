@@ -1,6 +1,7 @@
 package com.tola.rupp.kh.store.SkinCareStore.controller;
 
 import com.tola.rupp.kh.store.SkinCareStore.Mapper.CategoryMapper;
+import com.tola.rupp.kh.store.SkinCareStore.audit.annotation.EncryptResponse;
 import com.tola.rupp.kh.store.SkinCareStore.common.entity.Category;
 import com.tola.rupp.kh.store.SkinCareStore.data.SingleResponse;
 import com.tola.rupp.kh.store.SkinCareStore.dto.CategoryDto;
@@ -12,7 +13,6 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @RestController
@@ -32,6 +32,7 @@ public class CategoryController {
                         .success("Category is created",response));
     }
 
+    @EncryptResponse
     @GetMapping("/getAll")
     public ResponseEntity<SingleResponse<List<CategoryDto>>> getALl() {
 

@@ -43,7 +43,7 @@ public class Product extends BaseEntity {
     @BatchSize(size = 50)
     private List<Colour> colours = new ArrayList<>();
 
-    @Column(length = 50, nullable = false,columnDefinition = "TEXT",name = "description")
+    @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -56,7 +56,7 @@ public class Product extends BaseEntity {
     @Column(name = "sale_price")
     private BigDecimal salePrice;
 
-    @Column(length = 50, name = "discount_price")
+    @Column(name = "discount_price")
     private BigDecimal discountPrice;
 
     @Column(name = "image_url")

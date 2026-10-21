@@ -9,6 +9,7 @@
     import com.tola.rupp.kh.store.SkinCareStore.dto.ProductDto;
     import com.tola.rupp.kh.store.SkinCareStore.dto.UploadProductImageDto;
     import com.tola.rupp.kh.store.SkinCareStore.dto.request.ProductFilterRequest;
+    import com.tola.rupp.kh.store.SkinCareStore.exception.DuplicateResourceException;
     import com.tola.rupp.kh.store.SkinCareStore.exception.ResourceNotFoundException;
     import com.tola.rupp.kh.store.SkinCareStore.service.CloudinaryService;
     import com.tola.rupp.kh.store.SkinCareStore.service.ProductService;
@@ -48,7 +49,13 @@
         @CacheEvict(value = {"products", "product"}, allEntries = true)
         @Auditable(actions = AuditActions.CREATE, module = "PRODUCT", description = "Created Product")
         public Product create(Product product) {
-    
+            if (product.getName() != null && !product.getName().isBlank()) {
+                product.setName(product.getName().trim());
+                if (productRepository.existsByNameIgnoreCase(product.getName())) {
+                    throw new DuplicateResourceException("Product name already exists: " + product.getName());
+                }
+            }
+
             Category category = findCategory(product);
             Brand brand = findBrand(product);
             List<Colour> colours = findColours(product);
@@ -57,6 +64,9 @@
             product.setBrand(brand);
             product.setColours(colours);
             product.setAvailableStock(Optional.ofNullable(product.getAvailableStock()).orElse(0));
+            if (product.getDescription() == null) {
+                product.setDescription("");
+            }
             product.setIsActive(true);
             product.setCreatedAt(LocalDate.now());
             product.setUpdatedAt(LocalDate.now());
@@ -135,15 +145,21 @@
         @CacheEvict(value = {"products", "product"}, allEntries = true)
         @Auditable(actions = AuditActions.UPDATE, module = "PRODUCT", description = "Updated Product")
         public Product update(UUID id, Product product) {
-    
             Product findProduct = productRepository.findById(id)
                     .orElseThrow(() -> new ResourceNotFoundException("Product not found" + id));
-    
+
+            if (product.getName() != null && !product.getName().isBlank()) {
+                product.setName(product.getName().trim());
+                if (productRepository.existsByNameIgnoreCaseAndIdNot(product.getName(), id)) {
+                    throw new DuplicateResourceException("Product name already exists: " + product.getName());
+                }
+            }
+
             Category category = findCategory(product);
             Brand brand = findBrand(product);
             List<Colour> colours = findColours(product);
-    
-            findProduct.setDescription(product.getDescription());
+
+            findProduct.setDescription(product.getDescription() != null ? product.getDescription() : "");
             findProduct.setName(product.getName());
             findProduct.setCategory(category);
             findProduct.setBrand(brand);

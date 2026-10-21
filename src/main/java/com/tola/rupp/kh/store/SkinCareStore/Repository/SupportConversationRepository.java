@@ -5,6 +5,7 @@ import com.tola.rupp.kh.store.SkinCareStore.common.entity.User;
 import com.tola.rupp.kh.store.SkinCareStore.common.enums.SupportStatus;
 import jakarta.transaction.Transactional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -16,7 +17,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface SupportConversationRepository extends JpaRepository<SupportConversation, UUID> {
+public interface SupportConversationRepository extends
+        JpaRepository<SupportConversation, UUID>,
+        JpaSpecificationExecutor<SupportConversation>,
+        SupportConversationRepositoryCustom {
 
     // a requester should only ever have one active (not CLOSED) ticket
     Optional<SupportConversation> findFirstByRequesterIdAndStatusNotOrderByCreatedAtDesc(

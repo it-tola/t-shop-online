@@ -21,6 +21,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 import org.springframework.web.client.RestTemplate;
 
 import java.io.Serializable;
@@ -28,7 +30,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Map;
 
 @Service
@@ -45,53 +46,56 @@ public class BaKongServiceImpl extends BaKongConfig implements BaKongService {
     private final GenerateCodeNumber generateCodeNumber;
     private final OrderItemDetailRepository orderItemDetailRepository;
     private final AddToCartService addToCartService;
-    @Override
-    public Map<String, Serializable> generateQrCode(BaKongDto dto) {
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Serializable> generateQrCode(BaKongDto dto) {
         try {
             IndividualInfo info = builderIndividualInfo(dto);
             KHQRResponse<KHQRData> response = BakongKHQR.generateIndividual(info);
-            if (response.getKHQRStatus() == null ||
-                    response.getKHQRStatus().getCode() != 0) {
-                return Map.of(
-                        "error",
-                        response.getKHQRStatus() != null
-                                ? response.getKHQRStatus().getMessage()
-                                : "QR generation failed"
-                );
+            if (response.getKHQRStatus() == null || response.getKHQRStatus().getCode() != 0) {
+                return Map.of("error", response.getKHQRStatus() != null
+                        ? response.getKHQRStatus().getMessage()
+                        : "QR generation failed");
             }
+
             Order order = orderRepository.findById(dto.orderId())
                     .orElseThrow(() -> new RuntimeException("Order not found"));
-
             PaymentMethod method = payMentMethodRepository
                     .findByPaymentMethod(dto.payMethod())
                     .orElseThrow(() -> new RuntimeException("Payment method not found"));
 
-            List<OrderItemDetail> orderId = orderItemDetailRepository.findByIdOrderId(dto.orderId());
+            Payment payment = paymentRepository.findByOrder(order).orElse(null);
 
-            for(OrderItemDetail orderItemDetail : orderId) {
-                Product product = orderItemDetail.getProduct();
-                if(product.getAvailableStock() < orderItemDetail.getQuantity()) {
-                    throw new RuntimeException("Product not enough stock");
-                }
-                product.setAvailableStock(product.getAvailableStock() - orderItemDetail.getQuantity());
-                productRepository.save(product);
+            if (payment != null && payment.getStatus() == PaymentStatus.PAID) {
+                return Map.of("error", "Order is already paid");
             }
 
-            Payment payment = Payment.builder()
-                    .order(order)
-                    .paymentMethod(method)
-                    .amount(dto.amount())
-                    .gatewayTransactionId(generateCodeNumber.generateCodeGetWay())
-                    .transactionReference(dto.transactionId())
-                    .bakongMd5(response.getData().getMd5())
-                    .paidAt(LocalDateTime.now())
-                    .currency(dto.currency() != null ? dto.currency() : "USD")
-                    .status(PaymentStatus.PENDING)
-                    .build();
+            if (payment == null) {
+                // First attempt: reserve stock once
+                for (OrderItemDetail item : orderItemDetailRepository.findByIdOrderId(dto.orderId())) {
+                    Product product = item.getProduct();
+                    if (product.getAvailableStock() < item.getQuantity()) {
+                        throw new RuntimeException("Product not enough stock");
+                    }
+                    product.setAvailableStock(product.getAvailableStock() - item.getQuantity());
+                    productRepository.save(product);
+                }
 
-            payment.setIsActive(true);
-            payment.setCreatedAt(LocalDate.now());
+                payment = new Payment();
+                payment.setOrder(order);
+                payment.setIsActive(true);
+                payment.setCreatedAt(LocalDate.now());
+                payment.setGatewayTransactionId(generateCodeNumber.generateCodeGetWay());
+            }
+
+            // New or retry: refresh the fields that change per QR
+            payment.setPaymentMethod(method);
+            payment.setAmount(dto.amount());
+            payment.setTransactionReference(dto.transactionId());
+            payment.setBakongMd5(response.getData().getMd5());
+            payment.setCurrency(dto.currency() != null ? dto.currency() : "USD");
+            payment.setStatus(PaymentStatus.PENDING);
             payment.setUpdatedAt(LocalDate.now());
             paymentRepository.save(payment);
 
@@ -102,8 +106,9 @@ public class BaKongServiceImpl extends BaKongConfig implements BaKongService {
                     "transactionId", dto.transactionId(),
                     "paymentMethod", method.getPaymentMethod()
             );
-
         } catch (Exception e) {
+            // Swallowing the exception would let the transaction commit partial work
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
             return Map.of("error", e.getMessage());
         }
     }

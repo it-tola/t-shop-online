@@ -119,6 +119,19 @@ public class ProductImportHistoryServiceImpl implements ProductImportHistoryServ
         Supplier supplier = supplierRepository.findById(supplierId)
                 .orElseThrow(() -> new ResourceNotFoundException("Supplier not found"));
 
+        Optional<ProductImportHistory> existingOpt = productImportHistoryRepository
+                .findByProductIdAndSupplierId(productId, supplierId);
+
+        if (existingOpt.isPresent()) {
+            ProductImportHistory existing = existingOpt.get();
+            existing.setStockQuantity(Optional.ofNullable(existing.getStockQuantity()).orElse(0) + importStock);
+            if (productImportHistory.getImportPrice() != null) {
+                existing.setImportPrice(productImportHistory.getImportPrice());
+            }
+            existing.setIsActive(true);
+            return productImportHistoryRepository.save(existing);
+        }
+
         productImportHistory.setProduct(product);
         productImportHistory.setSupplier(supplier);
         productImportHistory.setIsActive(true);

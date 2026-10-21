@@ -17,6 +17,7 @@ import com.tola.rupp.kh.store.SkinCareStore.dto.response.PayWayCheckTransactionR
 import com.tola.rupp.kh.store.SkinCareStore.dto.response.PayWayPurchaseResponse;
 import com.tola.rupp.kh.store.SkinCareStore.dto.response.PayWayQrPurchaseResponse;
 import com.tola.rupp.kh.store.SkinCareStore.service.PayWayPaymentService;
+import com.tola.rupp.kh.store.SkinCareStore.util.GenerateCodeNumber;
 import com.tola.rupp.kh.store.SkinCareStore.util.PayWayHashUtil;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -35,7 +36,6 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 @RequiredArgsConstructor
@@ -46,6 +46,7 @@ public class PayWayPaymentServiceImpl implements PayWayPaymentService {
     private final PaymentRepository paymentRepository;
     private final OrderRepository orderRepository;
     private final PayMentMethodRepository payMentMethodRepository;
+    private final GenerateCodeNumber generateCodeNumber;
 
     private static final DateTimeFormatter UTC_FORMATTER =
             DateTimeFormatter.ofPattern("yyyyMMddHHmmss").withZone(ZoneOffset.UTC);
@@ -69,7 +70,7 @@ public class PayWayPaymentServiceImpl implements PayWayPaymentService {
         String amountStr = amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
         String currency = request.currency().toUpperCase();
 
-        String tranId = generateTransactionId();
+        String tranId = generateCodeNumber.generateCodeGetWay();
         String reqTime = UTC_FORMATTER.format(Instant.now());
 
         String returnUrlEncoded = encodeBase64(properties.returnUrl());
@@ -155,13 +156,6 @@ public class PayWayPaymentServiceImpl implements PayWayPaymentService {
     private String encodeBase64(String value) {
         if (value == null || value.isBlank()) return "";
         return Base64.getEncoder().encodeToString(value.getBytes(StandardCharsets.UTF_8));
-    }
-
-    private String generateTransactionId() {
-        String timestamp = UTC_FORMATTER.format(Instant.now()).substring(2);
-        String random = String.valueOf(ThreadLocalRandom.current().nextInt(100000, 999999));
-        String result = timestamp + random;
-        return result.substring(0, Math.min(result.length(), 20));
     }
 
     @Transactional
@@ -264,7 +258,8 @@ public class PayWayPaymentServiceImpl implements PayWayPaymentService {
         String amountStr = amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
         String currency = request.currency().toUpperCase();
 
-        String tranId = generateTransactionId();
+//        String tranId = generateTransactionId();
+        String tranId = generateCodeNumber.generateCodeGetWay();
         String reqTime = UTC_FORMATTER.format(Instant.now());
         String paymentOption = "abapay_khqr_deeplink";
 
@@ -339,12 +334,15 @@ public class PayWayPaymentServiceImpl implements PayWayPaymentService {
         payment.setPaymentMethod(paymentMethod);
         payment.setCurrency(currency);
         payment.setStatus(PaymentStatus.PENDING);
+        payment.setBakongMd5(qrString);
+        payment.setIsActive(true);
+        payment.setPaidAt(LocalDateTime.now());
 
         // saveAndFlush forces Hibernate to send the INSERT/UPDATE immediately
         // instead of batching it until end-of-transaction — if this line throws
         // a DataIntegrityViolationException, you'll see it here instead of a
         // silent rollback later.
-        Payment saved = paymentRepository.saveAndFlush(payment);
+        paymentRepository.saveAndFlush(payment);
 
         return new PayWayQrPurchaseResponse(
                 request.orderId(),

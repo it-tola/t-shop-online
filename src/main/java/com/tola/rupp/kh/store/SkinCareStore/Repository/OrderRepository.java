@@ -15,7 +15,16 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     @Query(value = "SELECT nextval('tlk_sequence')",nativeQuery = true)
     Long getNextVal();
 
-    @EntityGraph(attributePaths = {"user", "orderItemDetails", "orderItemDetails.product"})
+//    @EntityGraph(attributePaths = {"user", "orderItemDetails", "orderItemDetails.product"})
+//    List<Order> findAllByOrderByCreatedAtDesc();
+
+    @EntityGraph(attributePaths = {
+            "user",
+            "orderItemDetails",
+            "orderItemDetails.product",
+            "payment",
+            "payment.paymentMethod"
+    })
     List<Order> findAllByOrderByCreatedAtDesc();
 
     @EntityGraph(value = "Order.withUser")

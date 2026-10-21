@@ -33,6 +33,7 @@ import java.util.*;
 @RequestMapping("product")
 @RequiredArgsConstructor
 public class ProductController {
+
     private final ProductService productService;
     private final ProductImportHistoryMapper productImportHistoryMapper;
     private final ProductImportHistoryService productImportHistoryService;
@@ -177,8 +178,7 @@ public class ProductController {
             @RequestParam(required = false) Boolean inStockOnly,
             @RequestParam(required = false) Boolean hasImage,
             @RequestParam(required = false) Integer minImageCount,
-            @PageableDefault(size = 20) Pageable pageable
-    ) {
+            @PageableDefault(size = 20) Pageable pageable) {
         ProductFilterRequest filter = ProductFilterRequest.builder()
                 .name(name)
                 .categoryId(categoryId)

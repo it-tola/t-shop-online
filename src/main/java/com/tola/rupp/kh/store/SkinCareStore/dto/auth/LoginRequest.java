@@ -5,7 +5,7 @@ import lombok.Data;
 
 @Data
 public class LoginRequest {
-    @NotBlank
+    @NotBlank(message = "phone is required")
     private String phoneNumber;
 
     @NotBlank

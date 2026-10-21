@@ -12,9 +12,9 @@ public interface AddToCardMapper {
 
     AddToCardMapper INSTANCE = Mappers.getMapper(AddToCardMapper.class);
 
-    @Mapping(target = "orderNumber", ignore = true)
-    @Mapping(target = "orderStatus", ignore = true)
-    @Mapping(target = "totalAmount", ignore = true)
+//    @Mapping(target = "orderNumber", ignore = true)
+//    @Mapping(target = "orderStatus", ignore = true)
+//    @Mapping(target = "totalAmount", ignore = true)
     @Mapping(target = "firstName", source = "cart.user.firstName")
     @Mapping(target = "lastName", source = "cart.user.lastName")
     @Mapping(target = "email", source = "cart.user.email")

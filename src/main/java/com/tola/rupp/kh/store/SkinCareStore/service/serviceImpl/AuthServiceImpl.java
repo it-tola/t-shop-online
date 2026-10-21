@@ -19,6 +19,8 @@ import com.tola.rupp.kh.store.SkinCareStore.dto.auth.AuthResponse;
 import com.tola.rupp.kh.store.SkinCareStore.dto.auth.LoginRequest;
 import com.tola.rupp.kh.store.SkinCareStore.dto.auth.OtpRequest;
 import com.tola.rupp.kh.store.SkinCareStore.dto.auth.OtpVerifyRequest;
+import com.tola.rupp.kh.store.SkinCareStore.dto.auth.EmailOtpRequest;
+import com.tola.rupp.kh.store.SkinCareStore.dto.auth.EmailOtpVerifyRequest;
 import com.tola.rupp.kh.store.SkinCareStore.exception.DuplicateResourceException;
 import com.tola.rupp.kh.store.SkinCareStore.exception.ResourceNotFoundException;
 import com.tola.rupp.kh.store.SkinCareStore.service.AuthService;
@@ -45,6 +47,7 @@ public class AuthServiceImpl implements AuthService {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final TwilioOtpService twilioOtpService;
+    private final EmailOtpService  emailOtpService;
     private final GoogleProperties googleConfig;
     private final AuditServiceImpl auditService;
     private final LoginAttemptService loginAttemptService;
@@ -194,5 +197,33 @@ public class AuthServiceImpl implements AuthService {
                 .accessToken(jwtService.generateAccessToken(user))
                 .refreshToken(jwtService.generateRefreshToken(user))
                 .build();
+    }
+
+    // ─── Email OTP ────────────────────────────────────────────────────────────
+
+    @Override
+    public void sendEmailOtp(EmailOtpRequest request) {
+        // Validate the email belongs to a registered user
+        userRepository.findByEmail(request.getEmail())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "No account found with email: " + request.getEmail()));
+        emailOtpService.sendOtp(request.getEmail());
+    }
+
+    @Override
+    @Transactional
+    @Auditable(actions = AuditActions.UPDATE, module = "AUTH", description = "Verify Email OTP")
+    public void verifyEmailOtp(EmailOtpVerifyRequest request) {
+        User user = userRepository.findByEmail(request.getEmail())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "No account found with email: " + request.getEmail()));
+
+        if (!emailOtpService.verifyOtp(request.getEmail(), request.getCode())) {
+            throw new org.springframework.security.authentication.BadCredentialsException(
+                    "Invalid or expired OTP code.");
+        }
+
+        user.setStatus(UserStatus.ACTIVE);
+        userRepository.save(user);
     }
 }

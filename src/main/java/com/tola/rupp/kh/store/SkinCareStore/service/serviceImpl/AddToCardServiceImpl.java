@@ -35,38 +35,45 @@ public class AddToCardServiceImpl implements AddToCartService {
     public void addToCart( AddToCardDto addToCardDto) {
         User user = userRepository
                 .findById(addToCardDto.getUserId())
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + addToCardDto.getUserId()));
 
         Product product = productRepository
-                .findById(addToCardDto
-                        .getProductId())
-                .orElseThrow(() -> new RuntimeException("Product not found"));
+                .findById(addToCardDto.getProductId())
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + addToCardDto.getProductId()));
 
         Cart cart = cardRepository.findByUser(user).orElseGet(() -> {
-                            Cart card = Cart
-                            .builder()
-                            .user(user)
-                            .build();
-                    return cardRepository.save(card);
+            Cart card = Cart.builder()
+                    .user(user)
+                    .build();
+            return cardRepository.save(card);
         });
+
+        int quantity = (addToCardDto.getQuantity() != null && addToCardDto.getQuantity() > 0)
+                ? addToCardDto.getQuantity()
+                : 1;
 
         Optional<CartItem> andProduct = cardItemDetailRepository
                 .findByCartAndProduct(cart, product);
 
         CartItem cartItem;
-        if(andProduct.isPresent()) {
+        if (andProduct.isPresent()) {
             cartItem = andProduct.get();
-            cartItem.setQuantity(cartItem.getQuantity() + addToCardDto.getQuantity());
+            if (Boolean.TRUE.equals(cartItem.getIsActive())) {
+                cartItem.setQuantity(cartItem.getQuantity() + quantity);
+            } else {
+                cartItem.setQuantity(quantity);
+            }
+            cartItem.setIsActive(true);
+            cartItem.setUpdatedAt(LocalDate.now());
+        } else {
+            cartItem = CartItem.builder()
+                    .cart(cart)
+                    .product(product)
+                    .quantity(quantity)
+                    .build();
             cartItem.setIsActive(true);
             cartItem.setCreatedAt(LocalDate.now());
             cartItem.setUpdatedAt(LocalDate.now());
-        }else {
-            cartItem = CartItem
-                    .builder()
-                    .cart(cart)
-                    .product(product)
-                    .quantity(addToCardDto.getQuantity())
-                    .build();
         }
         cardItemDetailRepository.save(cartItem);
     }
