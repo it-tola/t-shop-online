@@ -23,6 +23,9 @@
 		<mapstruct.version>1.6.3</mapstruct.version>
 		<lombok.version>1.18.46</lombok.version>
 		<telegrambots.version>6.9.7.1</telegrambots.version>
+		<postgresql.version>42.7.14</postgresql.version>
+		<bouncycastle.version>1.86</bouncycastle.version>
+		<poi.version>6.0.0</poi.version>
 	</properties>
 
 	<dependencies>
@@ -40,6 +43,7 @@
 		<dependency>
 			<groupId>org.postgresql</groupId>
 			<artifactId>postgresql</artifactId>
+			<version>${postgresql.version}</version>
 			<scope>runtime</scope>
 		</dependency>
 
@@ -91,6 +95,7 @@
 		<dependency>
 			<groupId>com.fasterxml.jackson.datatype</groupId>
 			<artifactId>jackson-datatype-jsr310</artifactId>
+			<version>2.21.2</version>
 		</dependency>
 
 		<dependency>
@@ -109,7 +114,7 @@
 		<dependency>
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-			<version>2.8.14</version>
+			<version>3.2.0</version>
 		</dependency>
 
 		<dependency>
@@ -188,7 +193,8 @@
 		<dependency>
 			<groupId>org.apache.poi</groupId>
 			<artifactId>poi-ooxml</artifactId>
-			<version>5.2.5</version>
+			<version>${poi.version}</version>
+<!--			<version>5.2.5</version>-->
 		</dependency>
 
 		<dependency>
@@ -198,15 +204,22 @@
 		</dependency>
 
 		<dependency>
+			<groupId>org.bitbucket.b_c</groupId>
+			<artifactId>jose4j</artifactId>
+			<version>0.9.6</version>
+		</dependency>
+
+		<dependency>
 			<groupId>nl.martijndwars</groupId>
 			<artifactId>web-push</artifactId>
-			<version>5.1.1</version>
+			<version>5.1.2</version>
 		</dependency>
 
 		<dependency>
 			<groupId>org.bouncycastle</groupId>
 			<artifactId>bcprov-jdk18on</artifactId>
-			<version>1.81</version>
+			<version>${bouncycastle.version}</version>
+<!--			<version>1.81</version>-->
 		</dependency>
 
 		<dependency>

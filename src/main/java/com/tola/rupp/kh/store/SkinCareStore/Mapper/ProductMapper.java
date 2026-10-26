@@ -5,13 +5,16 @@ import com.tola.rupp.kh.store.SkinCareStore.common.entity.Product;
 import com.tola.rupp.kh.store.SkinCareStore.dto.ColourDto;
 import com.tola.rupp.kh.store.SkinCareStore.dto.ProductDto;
 import com.tola.rupp.kh.store.SkinCareStore.dto.UploadProductImageDto;
+import com.tola.rupp.kh.store.SkinCareStore.dto.request.ProductUpdateRequest;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.factory.Mappers;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Mapper(componentModel = "spring")
 public interface ProductMapper {
@@ -28,6 +31,20 @@ public interface ProductMapper {
     @Mapping(target = "colours", source = "colourIds")
     @Mapping(target = "category.id",source = "categoryId")
     Product toRequest(ProductDto productDto);
+
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "availableStock", ignore = true)
+    @Mapping(target = "productBarcodes", ignore = true)
+    @Mapping(target = "images", ignore = true)
+    @Mapping(target = "name", source = "name")
+    @Mapping(target = "description", source = "description")
+    @Mapping(target = "salePrice", source = "salePrice")
+    @Mapping(target = "discountPrice", source = "discountPrice")
+    @Mapping(target = "thumbnail", source = "thumbnail")
+    @Mapping(target = "brand.id", source = "brandId")
+    @Mapping(target = "colours", source = "colourIds")
+    @Mapping(target = "category.id", source = "categoryId")
+    Product toRequest(ProductUpdateRequest request);
 
     @Mapping(target = "id",source = "id")
     @Mapping(target = "name",source = "name")
@@ -59,23 +76,23 @@ public interface ProductMapper {
 
     default List<UploadProductImageDto> mapProductImages(Product product) {
         if (product == null || product.getImages() == null) {
-            return Collections.emptyList();
+            return new ArrayList<>();
         }
         return product.getImages().stream()
                 .map(img -> UploadProductImageDto.builder()
                         .id(img.getId())
-                        .productId(img.getProduct().getId())
+                        .productId(img.getProduct() != null ? img.getProduct().getId() : (product != null ? product.getId() : null))
                         .url(img.getImageUrl())
                         .isActive(img.getIsActive())
                         .createdAt(img.getCreatedAt())
                         .updatedAt(img.getUpdatedAt())
                         .build())
-                .toList();
+                .collect(Collectors.toCollection(ArrayList::new));
     }
 
     default List<ColourDto> mapColour(Product product) {
         if (product == null || product.getColours() == null) {
-            return Collections.emptyList();
+            return new ArrayList<>();
         }
         return product.getColours().stream()
                 .map(img -> ColourDto.builder()
@@ -85,6 +102,6 @@ public interface ProductMapper {
                         .createdAt(img.getCreatedAt())
                         .name(img.getName())
                         .build())
-                .toList();
+                .collect(Collectors.toCollection(ArrayList::new));
     }
 }

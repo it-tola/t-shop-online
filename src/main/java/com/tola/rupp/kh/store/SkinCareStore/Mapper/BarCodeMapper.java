@@ -19,6 +19,7 @@ public interface BarCodeMapper {
     @Mapping(target = "productId",   source = "product.id")
     @Mapping(target = "productName", source = "product.name")
     @Mapping(target = "isActive",    source = "isActive")
+    @Mapping(target = "status",      source = "status")
     @Mapping(target = "createdAt",   source = "createdAt")
     @Mapping(target = "updatedAt",   source = "updatedAt")
     BarCodeDto toDto(ProductBarcode productBarcode);

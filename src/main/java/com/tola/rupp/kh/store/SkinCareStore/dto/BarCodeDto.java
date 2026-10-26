@@ -1,5 +1,6 @@
 package com.tola.rupp.kh.store.SkinCareStore.dto;
 
+import com.tola.rupp.kh.store.SkinCareStore.common.enums.BarcodeStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -19,6 +20,7 @@ public class BarCodeDto {
     private Boolean isActive;
     private UUID productId;
     private String productName;
+    private BarcodeStatus status;
     private LocalDate createdAt;
     private LocalDate updatedAt;
 }

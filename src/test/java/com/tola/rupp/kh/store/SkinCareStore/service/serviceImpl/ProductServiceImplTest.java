@@ -450,7 +450,6 @@ class ProductServiceImplTest {
         Page<Product> page = new PageImpl<>(List.of(product), pageable, 1);
 
         when(productRepository.findByIsActiveTrue(pageable)).thenReturn(page);
-        when(productRepository.countByIsActiveTrue()).thenReturn(1L);
 
         Page<ProductDto> result = productService.getAll(pageable);
 

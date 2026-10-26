@@ -9,4 +9,12 @@ public interface BarCodeService {
 
     List<BarCodeDto> create(UUID productId, List<String> barcodes);
 
+    /** Scan a barcode and return the matching product details. */
+    BarCodeDto findByBarcode(String barcode);
+
+    /**
+     * Mark {@code quantity} unsold barcodes for the given product as sold.
+     * Called automatically when a payment is confirmed.
+     */
+    void markBarcodesSold(UUID productId, int quantity);
 }

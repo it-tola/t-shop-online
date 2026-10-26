@@ -34,7 +34,7 @@ public class AddToCartController {
     public ResponseEntity<SingleResponse<List<OrderCartItemDto>>> getAll() {
         return ResponseEntity
                 .ok(SingleResponse.success("retrieved data successfully ",addToCartService.getOrderCartItemDetails()));
-    }
+    }   
 
     @GetMapping("/user/{userId}")
     public ResponseEntity<SingleResponse<List<OrderCartItemDto>>> getByUser(@PathVariable UUID userId) {

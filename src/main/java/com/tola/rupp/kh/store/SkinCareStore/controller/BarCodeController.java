@@ -6,10 +6,7 @@ import com.tola.rupp.kh.store.SkinCareStore.service.BarCodeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -17,8 +14,10 @@ import java.util.List;
 @RequestMapping("/barCodeScan")
 @RequiredArgsConstructor
 public class BarCodeController {
+
     private final BarCodeService barCodeService;
 
+    /** Create one or more barcodes for a product. */
     @PostMapping
     public ResponseEntity<SingleResponse<List<BarCodeDto>>> create(
             @RequestBody BarCodeDto request) {
@@ -29,5 +28,19 @@ public class BarCodeController {
         );
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(SingleResponse.success("Barcodes created successfully", saved));
+    }
+
+    /**
+     * Scan a barcode and retrieve the associated product.
+     *
+     * <p>Example: {@code GET /api/v1/barCodeScan/find/123456789012}</p>
+     */
+    @GetMapping("/find/{barcode}")
+    public ResponseEntity<SingleResponse<BarCodeDto>> findByBarcode(
+            @PathVariable String barcode) {
+
+        BarCodeDto result = barCodeService.findByBarcode(barcode);
+        return ResponseEntity.ok(
+                SingleResponse.success("Product found for barcode: " + barcode, result));
     }
 }

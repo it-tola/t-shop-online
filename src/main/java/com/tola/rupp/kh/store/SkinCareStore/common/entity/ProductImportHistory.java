@@ -6,9 +6,7 @@ import lombok.*;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-@Table(name = "tbl_inventories",uniqueConstraints = @UniqueConstraint(
-        name = "uq_product_supplier",
-        columnNames = {"product_id", "supplier_id"}))
+@Table(name = "tbl_inventories")
 @Entity
 @EqualsAndHashCode(callSuper = true)
 @Data

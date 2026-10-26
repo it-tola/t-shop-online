@@ -27,7 +27,13 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     })
     List<Order> findAllByOrderByCreatedAtDesc();
 
-    @EntityGraph(value = "Order.withUser")
+    @EntityGraph(attributePaths = {
+            "user",
+            "orderItemDetails",
+            "orderItemDetails.product",
+            "payment",
+            "payment.paymentMethod"
+    })
     List<Order> findByUser_IdOrderByCreatedAtDesc(UUID userId);
 
     List<Order> findByUser_Id(UUID userId);

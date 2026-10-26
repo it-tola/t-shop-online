@@ -163,12 +163,18 @@
             findProduct.setName(product.getName());
             findProduct.setCategory(category);
             findProduct.setBrand(brand);
-            findProduct.setColours(colours);
-            findProduct.setAvailableStock(Optional.ofNullable(product.getAvailableStock())
-                    .orElse(findProduct.getAvailableStock()));
+            if (findProduct.getColours() == null) {
+                findProduct.setColours(new ArrayList<>(colours));
+            } else {
+                findProduct.getColours().clear();
+                findProduct.getColours().addAll(colours);
+            }
+            // availableStock is not updated here (inventory stock is managed via /importProduct and checkout)
             findProduct.setSalePrice(product.getSalePrice());
             findProduct.setDiscountPrice(product.getDiscountPrice());
-            findProduct.setThumbnail(product.getThumbnail());
+            if (product.getThumbnail() != null && !product.getThumbnail().isBlank()) {
+                findProduct.setThumbnail(product.getThumbnail());
+            }
             findProduct.setUpdatedAt(LocalDate.now());
     
             return productRepository.save(findProduct);
@@ -351,7 +357,7 @@
     
             return distinctColourIds.stream()
                     .map(coloursById::get)
-                    .toList();
+                    .collect(Collectors.toCollection(ArrayList::new));
         }
     
         private List<UploadProductImageDto> mapProductImages(Product product) {

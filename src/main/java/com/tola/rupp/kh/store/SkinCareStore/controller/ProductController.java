@@ -10,6 +10,8 @@ import com.tola.rupp.kh.store.SkinCareStore.dto.ProductDto;
 import com.tola.rupp.kh.store.SkinCareStore.dto.ProductImportHistoryDto;
 import com.tola.rupp.kh.store.SkinCareStore.dto.UploadProductImageDto;
 import com.tola.rupp.kh.store.SkinCareStore.dto.request.ProductFilterRequest;
+import com.tola.rupp.kh.store.SkinCareStore.dto.request.ProductUpdateRequest;
+import jakarta.validation.Valid;
 import com.tola.rupp.kh.store.SkinCareStore.service.CloudinaryService;
 import com.tola.rupp.kh.store.SkinCareStore.service.ProductImportHistoryService;
 import com.tola.rupp.kh.store.SkinCareStore.service.ProductService;
@@ -22,6 +24,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -40,6 +43,7 @@ public class ProductController {
     private final CloudinaryService cloudinaryService;
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ROLE_ADMIN','ROLE_SALE')")
     public ResponseEntity<SingleResponse<ProductDto>> create(@ModelAttribute @Validated ProductDto productDto,
                                                              @RequestParam("image") MultipartFile image){
         String uploadImage = cloudinaryService.uploadImage(image);
@@ -62,6 +66,7 @@ public class ProductController {
     }
 
     @PatchMapping("/setSalePrice/{id}")
+    @PreAuthorize("hasAnyRole('ROLE_ADMIN')")
     public ResponseEntity<SingleResponse<ProductDto>> setSalePrice(@PathVariable UUID id, @RequestBody @Validated ProductDto salePrice){
         Product request = ProductMapper.INSTANCE.toRequest(salePrice);
          request = productService.setSalePrice(id, request);
@@ -104,14 +109,14 @@ public class ProductController {
     }
 
     @PutMapping("{id}")
-    public ResponseEntity<SingleResponse<ProductDto>> update(@PathVariable UUID id, @RequestBody ProductDto productDto){
-        Product request = ProductMapper.INSTANCE.toRequest(productDto);
-        Product update = productService.update(id, request);
+    public ResponseEntity<SingleResponse<ProductDto>> update(@PathVariable UUID id, @Valid @RequestBody ProductUpdateRequest request) {
+        Product productRequest = ProductMapper.INSTANCE.toRequest(request);
+        Product update = productService.update(id, productRequest);
         ProductDto response = ProductMapper.INSTANCE.toResponse(update);
 
         return ResponseEntity
                 .ok(SingleResponse
-                        .success("Product is created successfully", response));
+                        .success("Product is updated successfully", response));
     }
 
     @PatchMapping("{id}")

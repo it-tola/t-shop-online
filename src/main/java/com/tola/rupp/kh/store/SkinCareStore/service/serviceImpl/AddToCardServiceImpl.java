@@ -107,7 +107,9 @@ public class AddToCardServiceImpl implements AddToCartService {
     public List<OrderCartItemDto> getCartItems(UUID userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("user not found" + userId));
-        return cardItemDetailRepository.findByCart_User_IdAndIsActiveTrue(user.getId())
+        // Defensive query: excludes products already paid in a completed order,
+        // even if isActive was never set to false due to a missed payment callback.
+        return cardItemDetailRepository.findActiveUnpaidCartItems(user.getId())
                 .stream()
                 .map(AddToCardMapper.INSTANCE::toDto)
                 .toList();

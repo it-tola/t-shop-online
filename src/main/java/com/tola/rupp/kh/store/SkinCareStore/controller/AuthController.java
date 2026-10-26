@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 
@@ -109,4 +110,13 @@ public class AuthController {
         Page<AuthResponse> allUser = authService.handleGetAllUser(pageRequest);
         return ResponseEntity.ok(MultipleResponse.success("Get User Successfully",allUser));
     }
+
+    @PostMapping("/find-user")
+    public ResponseEntity<SingleResponse<AuthResponse>> getUserByemail(@RequestBody @Validated EmailOtpRequest email){
+
+        return ResponseEntity
+                .ok(SingleResponse
+                .success("Find User successfully", authService.findByEmail(email)));
+    }
+
 }

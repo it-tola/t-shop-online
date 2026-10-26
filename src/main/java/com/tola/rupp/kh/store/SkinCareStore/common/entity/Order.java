@@ -42,6 +42,7 @@ public class Order extends BaseEntity {
     private OrderStatus orderStatus = OrderStatus.PENDING;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    @org.hibernate.annotations.BatchSize(size = 50)
     @Builder.Default
     private List<OrderItemDetail> orderItemDetails = new ArrayList<>();
 

@@ -28,4 +28,6 @@ public interface AuthService {
     void sendEmailOtp(EmailOtpRequest request);
 
     void verifyEmailOtp(EmailOtpVerifyRequest request);
+
+    AuthResponse findByEmail(EmailOtpRequest emailOtpRequest);
 }

@@ -3,6 +3,9 @@ package com.tola.rupp.kh.store.SkinCareStore.service.serviceImpl;
 import com.tola.rupp.kh.store.SkinCareStore.Repository.OrderRepository;
 import com.tola.rupp.kh.store.SkinCareStore.Repository.PayMentMethodRepository;
 import com.tola.rupp.kh.store.SkinCareStore.Repository.PaymentRepository;
+import com.tola.rupp.kh.store.SkinCareStore.Repository.OrderItemDetailRepository;
+import com.tola.rupp.kh.store.SkinCareStore.service.BarCodeService;
+import com.tola.rupp.kh.store.SkinCareStore.service.AddToCartService;
 import com.tola.rupp.kh.store.SkinCareStore.common.entity.Order;
 import com.tola.rupp.kh.store.SkinCareStore.common.entity.Payment;
 import com.tola.rupp.kh.store.SkinCareStore.common.entity.PaymentMethod;
@@ -47,6 +50,9 @@ public class PayWayPaymentServiceImpl implements PayWayPaymentService {
     private final OrderRepository orderRepository;
     private final PayMentMethodRepository payMentMethodRepository;
     private final GenerateCodeNumber generateCodeNumber;
+    private final OrderItemDetailRepository orderItemDetailRepository;
+    private final BarCodeService barCodeService;
+    private final AddToCartService addToCartService;
 
     private static final DateTimeFormatter UTC_FORMATTER =
             DateTimeFormatter.ofPattern("yyyyMMddHHmmss").withZone(ZoneOffset.UTC);
@@ -210,6 +216,16 @@ public class PayWayPaymentServiceImpl implements PayWayPaymentService {
         payment.setTransactionReference(request.bankRef());
         payment.setPaidAt(LocalDateTime.now());
         paymentRepository.save(payment);
+
+        // Clear the buyer's cart so paid items no longer show in GET /addToCart/{userId}
+        addToCartService.clearActiveCartItems(payment.getOrder().getUser());
+
+        // Mark barcodes as sold for each ordered product
+        orderItemDetailRepository.findByIdOrderId(payment.getOrder().getId())
+                .forEach(item -> barCodeService.markBarcodesSold(
+                        item.getProduct().getId(),
+                        item.getQuantity()
+                ));
     }
     @Override
     public PayWayCheckTransactionResponse checkTransaction(String tranId) {

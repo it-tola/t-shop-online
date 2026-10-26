@@ -10,6 +10,7 @@ import com.tola.rupp.kh.store.SkinCareStore.dto.BaKongDto;
 import com.tola.rupp.kh.store.SkinCareStore.infrastructure.BaKongInfrastructure;
 import com.tola.rupp.kh.store.SkinCareStore.service.AddToCartService;
 import com.tola.rupp.kh.store.SkinCareStore.service.BaKongService;
+import com.tola.rupp.kh.store.SkinCareStore.service.BarCodeService;
 import com.tola.rupp.kh.store.SkinCareStore.util.GenerateCodeNumber;
 import kh.gov.nbc.bakong_khqr.BakongKHQR;
 import kh.gov.nbc.bakong_khqr.model.IndividualInfo;
@@ -46,6 +47,7 @@ public class BaKongServiceImpl extends BaKongConfig implements BaKongService {
     private final GenerateCodeNumber generateCodeNumber;
     private final OrderItemDetailRepository orderItemDetailRepository;
     private final AddToCartService addToCartService;
+    private final BarCodeService barCodeService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -140,6 +142,14 @@ public class BaKongServiceImpl extends BaKongConfig implements BaKongService {
                 paymentRepository.save(payment);
                 User user = payment.getOrder().getUser();
                 addToCartService.clearActiveCartItems(user);
+
+                // Mark barcodes as sold for each ordered product
+                Order order = payment.getOrder();
+                orderItemDetailRepository.findByIdOrderId(order.getId())
+                        .forEach(item -> barCodeService.markBarcodesSold(
+                                item.getProduct().getId(),
+                                item.getQuantity()
+                        ));
             }
             return result != null ? result : Map.of("error", "Empty response from Bakong");
         } catch (Exception e) {

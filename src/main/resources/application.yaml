@@ -60,6 +60,10 @@ spring:
         spring.json.trusted.packages: com.tola.rupp.kh.store.SkinCareStore
         spring.json.use.type.headers: false
         spring.json.value.default.type: com.tola.rupp.kh.store.SkinCareStore.event.OrderPlacedEvent
+        # Reduce reconnect storm when broker is unreachable
+        reconnect.backoff.ms: 5000
+        reconnect.backoff.max.ms: 30000
+        retry.backoff.ms: 5000
   datasource:
 #    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/app}
 #    username: ${SPRING_DATASOURCE_USERNAME:postgres}
@@ -106,7 +110,7 @@ spring:
     properties:
         hibernate:
           default_batch_fetch_size: 50
-          generate_statistics: true
+          generate_statistics: false   # was true — caused constant SQL stats logging
 
 springdoc:
   swagger-ui:
@@ -137,8 +141,8 @@ payway:
   # Sandbox. Swap for the production host + production keys when ABA gives you live credentials.
   base-url: https://checkout-sandbox.payway.com.kh/
 #  base-url: https://checkout.payway.com.kh/
-  merchant-id: ${PAYWAY_MERCHANT_ID:ec478715}      # e.g. ec000002 (from the sandbox email)
-  api-key: ${PAYWAY_API_KEY:1c6251cdbe1952e76438967aa1451f57009366d7}              # the API key from the same email. Never commit it.
+  merchant-id: ${PAYWAY_MERCHANT_ID:ec479723}      # e.g. ec000002 (from the sandbox email)
+  api-key: ${PAYWAY_API_KEY:EB7FF01BE62C453358F07E3833A0B8580132D6C8}              # the API key from the same email. Never commit it.
 
   # Must be PUBLIC URLs and the domain must be whitelisted in your PayWay merchant profile.
   # For local testing use a tunnel (ngrok / cloudflared) and whitelist that domain.
@@ -156,7 +160,7 @@ google:
       - 731941916866-ddbasncoom4l5s6bl88rl48pe2l7f1cd.apps.googleusercontent.com
       - 731941916866-v6bqsb3eekasrn170k700nis50c2tbto.apps.googleusercontent.com
 llm:
-  enabled: ${LLAMA_ENABLED:true}
+  enabled: ${LLAMA_ENABLED:false}    # default OFF — set env LLAMA_ENABLED=true when Ollama is running
   base-url: ${LLM_BASE_URL:http://127.0.0.1:11434}
   model: ${LLM_MODEL:llama3:8b-instruct-q4_0}
   api-key: ${LLM_API_KEY:}
@@ -166,11 +170,13 @@ logging:
   level:
     root: INFO
     com.tola.rupp.kh.store.SkinCareStore: DEBUG
-    org.springframework.web: DEBUG
-    org.springframework.boot.web.servlet.support: DEBUG
-    org.hibernate.SQL: DEBUG
-    org.hibernate.orm.jdbc.bind: TRACE      # Hibernate 6+ (Spring Boot 3.x)
-    # org.hibernate.type.descriptor.sql.BasicBinder: TRACE   # use this instead on Hibernate 5
+    org.springframework.web: INFO
+    org.springframework.boot.web.servlet.support: INFO
+    org.hibernate.SQL: INFO                     # set to DEBUG if you need to debug queries
+    org.hibernate.orm.jdbc.bind: INFO           # set to TRACE if you need to see SQL parameter values
+    org.springframework.web.socket: WARN        # suppress WebSocket heartbeat noise
+    org.apache.kafka: WARN                      # suppress Kafka reconnect noise
+    org.hibernate.stat: WARN                    # suppress Hibernate statistics (already disabled above)
 telegram:
   bot:
     enabled: ${TELEGRAM_BOT_ENABLED:false}
