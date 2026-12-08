@@ -22,11 +22,7 @@ public class AppUserDetailsService implements UserDetailsService {
         User user = userRepository.findByPhoneNumber(identifier)
                 .or(() -> userRepository.findByEmail(identifier))
                 .orElseThrow(() -> new UsernameNotFoundException("User not found with: " + identifier));
-        return org.springframework.security.core.userdetails.User.builder()
-                .username(user.getPhoneNumber() != null ? user.getPhoneNumber() : user.getEmail())
-                .password(user.getPassword() != null ? user.getPassword() : "")
-                .authorities(user.getAuthorities())
-                .build();
+        return user;
     }
 
 }

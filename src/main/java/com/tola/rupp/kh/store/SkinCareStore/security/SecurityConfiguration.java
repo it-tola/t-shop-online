@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
@@ -92,6 +93,7 @@ public class SecurityConfiguration {
                         .ignoringRequestMatchers(
                                 "/auth/login",
                                 "/auth/register",
+                                "/auth/me",
                                 "/auth/otp/**",
                                 "/auth/mfa/**",
                                 "/auth/refresh",
@@ -99,7 +101,9 @@ public class SecurityConfiguration {
                                 "/auth/csrf",
                                 "/security/public-key",
                                 "/payments/payway/**",
-                                "/ws/**"
+                                "/ws/**",
+                                "/actuator/health",
+                                "/actuator/health/**"
                         )
                 )
                 .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
@@ -136,6 +140,7 @@ public class SecurityConfiguration {
                         .requestMatchers(
                                 "/auth/login",
                                 "/auth/register",
+                                "/auth/me",
                                 "/auth/otp/**",
                                 "/auth/mfa/**",
                                 "/auth/refresh",
@@ -143,21 +148,36 @@ public class SecurityConfiguration {
                                 "/auth/csrf",
                                 "/security/public-key"
                         ).permitAll()
-                        // Public operational endpoints
+                        .requestMatchers(HttpMethod.GET,
+                                        "/product",       
+                                        "/product/*",
+                                        "/category",
+                                        "/category/*",
+                                        "/category/getAll"
+                                ).permitAll()
                         .requestMatchers(
                                 "/product/getAll",
-                                "/chat/ai",
+                                "/category/getAll",
                                 "/ws/**",
+                                "/reports/best-selling-products",
+                                "/reports/best-selling-product",
+                                "/best-selling-products",
+                                "/best-selling-product",
                                 "/payments/payway/callback",
                                 "/payments/payway/check-payment/**",
                                 "/payments/payway/check-payment-by-order/**",
                                 "/swagger-ui.html",
                                 "/swagger-ui/**",
-                                "/v3/api-docs/**"
+                                "/v3/api-docs/**",
+                                "/actuator/health",
+                                "/actuator/health/**"
                         ).permitAll()
                         // Admin-only endpoints
                         .requestMatchers(
                                 "/auth/viewAll",
+                                "/reports/category-percentage",
+                                "/reports/category-percentage/**",
+                                "/category-percentage",
                                 "/category-percentage/**",
                                 "/delivery-settings/**",
                                 "/suppliers/**"

@@ -24,7 +24,7 @@ server:
 
 app:
   cors:
-    allowed-origins: ${ALLOW_ORIGINS:http://localhost:5173,http://localhost,capacitor://localhost,http://localhost:4200,http://tkl.test,https://tola24.namtola4444.workers.dev,https://tolaretail.vercel.app}
+    allowed-origins: ${ALLOW_ORIGINS:http://localhost:5173,http://localhost,capacitor://localhost,http://localhost:4200,http://tkl.test,https://tola24.namtola4444.workers.dev,https://tolaretail.vercel.app,http://127.0.0.1}
     allowed-methods:
       - GET
       - POST
@@ -36,7 +36,17 @@ app:
       - "*"
     allow-credentials: true
     max-age: 3600
-
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+      base-path: /actuator  # 👈 Explicitly define the base path for actuator
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
 spring:
   config:
     import: optional:file:.env[.yaml]
@@ -177,7 +187,7 @@ google:
       - 731941916866-v6bqsb3eekasrn170k700nis50c2tbto.apps.googleusercontent.com
 
 llm:
-  enabled: ${LLAMA_ENABLED:false}    # default OFF — set env LLAMA_ENABLED=true when Ollama is running
+  enabled: ${LLAMA_ENABLED:true}    # Ollama is enabled by default; set LLAMA_ENABLED=false to disable it
   base-url: ${LLM_BASE_URL:http://127.0.0.1:11434}
   model: ${LLM_MODEL:llama3:8b-instruct-q4_0}
   api-key: ${LLM_API_KEY:}

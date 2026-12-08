@@ -24,7 +24,11 @@ public class DatabaseInitializer implements CommandLineRunner {
             jdbcTemplate.execute("ALTER TABLE tbl_users ALTER COLUMN gender DROP NOT NULL");
             jdbcTemplate.execute("ALTER TABLE tbl_users ADD COLUMN IF NOT EXISTS ip_address VARCHAR(100)");
             jdbcTemplate.execute("ALTER TABLE tbl_users ADD COLUMN IF NOT EXISTS device_name VARCHAR(255)");
-            log.info("Successfully updated constraints and columns on tbl_users.");
+            jdbcTemplate.execute("ALTER TABLE tbl_address ADD COLUMN IF NOT EXISTS recipient_name VARCHAR(100)");
+            jdbcTemplate.execute("ALTER TABLE tbl_address ADD COLUMN IF NOT EXISTS phone_number VARCHAR(50)");
+            jdbcTemplate.execute("ALTER TABLE tbl_address ADD COLUMN IF NOT EXISTS is_default BOOLEAN DEFAULT FALSE");
+            jdbcTemplate.execute("ALTER TABLE tbl_categories ADD COLUMN IF NOT EXISTS image_url TEXT");
+            log.info("Successfully updated constraints and columns on tbl_users, tbl_address, and tbl_categories.");
         } catch (Exception e) {
             log.error("Failed to alter tbl_users constraints: {}", e.getMessage());
         }

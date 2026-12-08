@@ -29,4 +29,7 @@ public class Category extends BaseEntity {
     @Column(nullable = false, length = 150)
     private String slug;
 
+    @Column(name = "image_url", columnDefinition = "TEXT")
+    private String imageUrl;
+
 }

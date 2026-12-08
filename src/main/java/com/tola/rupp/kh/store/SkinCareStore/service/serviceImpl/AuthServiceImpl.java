@@ -6,13 +6,16 @@ import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
 import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.client.json.gson.GsonFactory;
+import com.tola.rupp.kh.store.SkinCareStore.Repository.Addressrepository;
 import com.tola.rupp.kh.store.SkinCareStore.Repository.UserRepository;
+import com.tola.rupp.kh.store.SkinCareStore.Mapper.AddressMapper;
 import com.tola.rupp.kh.store.SkinCareStore.audit.annotation.Auditable;
 import com.tola.rupp.kh.store.SkinCareStore.common.entity.User;
 import com.tola.rupp.kh.store.SkinCareStore.common.enums.AuditActions;
 import com.tola.rupp.kh.store.SkinCareStore.common.enums.Role;
 import com.tola.rupp.kh.store.SkinCareStore.common.enums.UserStatus;
 import com.tola.rupp.kh.store.SkinCareStore.config.property.GoogleProperties;
+import com.tola.rupp.kh.store.SkinCareStore.dto.AddressDto;
 import com.tola.rupp.kh.store.SkinCareStore.dto.auth.*;
 import com.tola.rupp.kh.store.SkinCareStore.dto.request.GoogleLoginRequest;
 import com.tola.rupp.kh.store.SkinCareStore.exception.DuplicateResourceException;
@@ -48,8 +51,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.io.Serializable;
 import java.security.SecureRandom;
 import java.time.Duration;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 @Service
 @ToString
@@ -74,6 +78,8 @@ public class AuthServiceImpl implements AuthService {
     private final ReAuthService reAuthService;
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
+    private final Addressrepository addressRepository;
+    private final AddressMapper addressMapper;
 
     @Data
     @Builder
@@ -332,7 +338,7 @@ public class AuthServiceImpl implements AuthService {
                 .or(() -> userRepository.findByEmail(username))
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + username));
 
-        if (!jwtService.isValid(token, user)) {
+        if (!jwtService.isValidRefreshToken(token, user)) {
             throw new BadCredentialsException("Refresh token is expired or invalid.");
         }
 
@@ -440,7 +446,14 @@ public class AuthServiceImpl implements AuthService {
         User user = userRepository.findByPhoneNumber(identifier)
                 .or(() -> userRepository.findByEmail(identifier))
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with identifier: " + identifier));
-        return toAuthResponse(user);
+
+        List<AddressDto> addresses = addressRepository
+                .findByUser_IdAndIsActiveTrueOrderByCreatedAtDesc(user.getId())
+                .stream()
+                .map(addressMapper::toresponse)
+                .toList();
+
+        return toAuthResponse(user, addresses);
     }
 
     @Override
@@ -577,7 +590,25 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional(readOnly = true)
     public Page<AuthResponse> handleGetAllUser(Pageable pageable) {
-        return userRepository.findAll(pageable).map(this::toAuthResponse);
+        Page<User> usersPage = userRepository.findAll(pageable);
+        List<User> users = usersPage.getContent();
+
+        if (users.isEmpty()) {
+            return usersPage.map(this::toAuthResponse);
+        }
+
+        Set<UUID> userIds = users.stream()
+                .map(User::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        Map<UUID, List<AddressDto>> addressesByUserId = userIds.isEmpty()
+                ? Map.of()
+                : addressRepository.findActiveByUserIds(userIds).stream()
+                        .map(addressMapper::toresponse)
+                        .collect(Collectors.groupingBy(AddressDto::getUserId));
+
+        return usersPage.map(user -> toAuthResponse(user, addressesByUserId.get(user.getId())));
     }
 
     private GoogleIdToken.Payload verifyGoogleToken(String token) {
@@ -599,6 +630,19 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private AuthResponse toAuthResponse(User user) {
+        return toAuthResponse(user, null);
+    }
+
+    private AuthResponse toAuthResponse(User user, List<AddressDto> userAddresses) {
+        String defaultAddressStr = null;
+        if (userAddresses != null && !userAddresses.isEmpty()) {
+            defaultAddressStr = userAddresses.stream()
+                    .filter(a -> Boolean.TRUE.equals(a.getIsDefault()))
+                    .map(AddressDto::getAddress)
+                    .findFirst()
+                    .orElse(userAddresses.get(0).getAddress());
+        }
+
         return AuthResponse.builder()
                 .id(user.getId())
                 .userId(user.getId())
@@ -611,6 +655,8 @@ public class AuthServiceImpl implements AuthService {
                 .status(user.getStatus())
                 .ipAddress(user.getIpAddress())
                 .deviceName(user.getDeviceName())
+                .address(defaultAddressStr)
+                .addresses(userAddresses != null && !userAddresses.isEmpty() ? userAddresses : null)
                 .build();
     }
 
@@ -660,11 +706,18 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public AuthResponse findByEmail(EmailOtpRequest email) {
         User user = userRepository
                 .findByEmail(email.getEmail().trim())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        return toAuthResponse(user);
+        List<AddressDto> addresses = addressRepository
+                .findByUser_IdAndIsActiveTrueOrderByCreatedAtDesc(user.getId())
+                .stream()
+                .map(addressMapper::toresponse)
+                .toList();
+
+        return toAuthResponse(user, addresses);
     }
 }

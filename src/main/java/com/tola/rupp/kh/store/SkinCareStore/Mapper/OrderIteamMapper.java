@@ -25,6 +25,8 @@ public interface OrderIteamMapper {
     OrderDetailResponse toOrderDetailResponse(Order order, Payment payment);
 
     @Mapping(target = "userId", source = "id")
+    @Mapping(target = "address", ignore = true)
+    @Mapping(target = "addresses", ignore = true)
     AuthResponse toCustomerResponse(User user);
 
     @Mapping(target = "productId", source = "product.id")

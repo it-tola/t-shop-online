@@ -1,10 +1,14 @@
 package com.tola.rupp.kh.store.SkinCareStore.service.serviceImpl;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tola.rupp.kh.store.SkinCareStore.Repository.Addressrepository;
 import com.tola.rupp.kh.store.SkinCareStore.Repository.UserRepository;
+import com.tola.rupp.kh.store.SkinCareStore.Mapper.AddressMapper;
+import com.tola.rupp.kh.store.SkinCareStore.common.entity.Addresses;
 import com.tola.rupp.kh.store.SkinCareStore.common.entity.User;
 import com.tola.rupp.kh.store.SkinCareStore.common.enums.Role;
 import com.tola.rupp.kh.store.SkinCareStore.common.enums.UserStatus;
+import com.tola.rupp.kh.store.SkinCareStore.dto.AddressDto;
 import com.tola.rupp.kh.store.SkinCareStore.dto.auth.*;
 import com.tola.rupp.kh.store.SkinCareStore.exception.DuplicateResourceException;
 import com.tola.rupp.kh.store.SkinCareStore.exception.ResourceNotFoundException;
@@ -30,8 +34,7 @@ import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.context.SecurityContextRepository;
 
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -84,6 +87,10 @@ class AuthServiceImplTest {
     private ObjectMapper objectMapper;
     @Mock
     private EmailOtpService emailOtpService;
+    @Mock
+    private Addressrepository addressRepository;
+    @Mock
+    private AddressMapper addressMapper;
 
     @InjectMocks
     private AuthServiceImpl authService;
@@ -367,7 +374,7 @@ class AuthServiceImplTest {
         when(jwtService.extractUsername("valid-refresh-token")).thenReturn("jane@example.com");
         when(userRepository.findByPhoneNumber("jane@example.com")).thenReturn(Optional.empty());
         when(userRepository.findByEmail("jane@example.com")).thenReturn(Optional.of(user));
-        when(jwtService.isValid("valid-refresh-token", user)).thenReturn(true);
+        when(jwtService.isValidRefreshToken("valid-refresh-token", user)).thenReturn(true);
         when(jwtService.generateAccessToken(user)).thenReturn("new-access-token");
         when(jwtService.generateRefreshToken(user)).thenReturn("new-refresh-token");
 
@@ -411,5 +418,46 @@ class AuthServiceImplTest {
         verify(passwordEncoder).encode("NewPassword123!");
         verify(userRepository).save(user);
         verify(reAuthService).consumeReAuth(user.getId());
+    }
+
+    @Test
+    @DisplayName("handleGetAllUser: returns paginated users with address and addresses")
+    void handleGetAllUser_returnsUsersWithAddresses() {
+        UUID userId1 = UUID.randomUUID();
+        User u1 = User.builder()
+                .id(userId1)
+                .email("u1@example.com")
+                .role(Role.ROLE_USER)
+                .status(UserStatus.ACTIVE)
+                .build();
+
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(0, 10);
+        org.springframework.data.domain.Page<User> userPage = new org.springframework.data.domain.PageImpl<>(List.of(u1));
+        when(userRepository.findAll(pageable)).thenReturn(userPage);
+
+        Addresses addr1 = Addresses.builder()
+                .id(UUID.randomUUID())
+                .address("Russian Federation Blvd, Phnom Penh")
+                .isDefault(true)
+                .user(u1)
+                .build();
+        when(addressRepository.findActiveByUserIds(Set.of(userId1))).thenReturn(List.of(addr1));
+
+        AddressDto addrDto = AddressDto.builder()
+                .address("Russian Federation Blvd, Phnom Penh")
+                .isDefault(true)
+                .userId(userId1)
+                .build();
+        when(addressMapper.toresponse(addr1)).thenReturn(addrDto);
+
+        org.springframework.data.domain.Page<AuthResponse> result = authService.handleGetAllUser(pageable);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getContent()).hasSize(1);
+        AuthResponse res = result.getContent().get(0);
+        assertThat(res.getEmail()).isEqualTo("u1@example.com");
+        assertThat(res.getAddress()).isEqualTo("Russian Federation Blvd, Phnom Penh");
+        assertThat(res.getAddresses()).hasSize(1);
+        assertThat(res.getAddresses().get(0).getAddress()).isEqualTo("Russian Federation Blvd, Phnom Penh");
     }
 }

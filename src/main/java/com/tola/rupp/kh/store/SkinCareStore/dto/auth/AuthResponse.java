@@ -3,11 +3,13 @@ package com.tola.rupp.kh.store.SkinCareStore.dto.auth;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.tola.rupp.kh.store.SkinCareStore.common.enums.Role;
 import com.tola.rupp.kh.store.SkinCareStore.common.enums.UserStatus;
+import com.tola.rupp.kh.store.SkinCareStore.dto.AddressDto;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
 import java.util.UUID;
 
 @Data
@@ -50,6 +52,10 @@ public class AuthResponse {
     private String mfaSessionToken;
 
     private String message;
+
+    private String address;
+
+    private List<AddressDto> addresses;
 
     public UUID getId() {
         return id != null ? id : userId;

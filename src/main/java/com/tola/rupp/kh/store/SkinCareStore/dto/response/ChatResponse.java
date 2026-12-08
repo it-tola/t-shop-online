@@ -9,7 +9,7 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-public record ChatResponse(String reply) {
+public record ChatResponse(String reply, UUID sessionId, String title) {
     @Getter
     @Setter
     @Builder

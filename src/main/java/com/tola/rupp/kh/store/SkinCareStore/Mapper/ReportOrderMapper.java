@@ -1,9 +1,6 @@
 package com.tola.rupp.kh.store.SkinCareStore.Mapper;
 
-import com.tola.rupp.kh.store.SkinCareStore.common.entity.Order;
-import com.tola.rupp.kh.store.SkinCareStore.common.entity.OrderItemDetail;
-import com.tola.rupp.kh.store.SkinCareStore.common.entity.Payment;
-import com.tola.rupp.kh.store.SkinCareStore.common.entity.User;
+import com.tola.rupp.kh.store.SkinCareStore.common.entity.*;
 import com.tola.rupp.kh.store.SkinCareStore.common.enums.OrderStatus;
 import com.tola.rupp.kh.store.SkinCareStore.dto.ReportOrderDto;
 import org.mapstruct.Mapper;
@@ -28,12 +25,14 @@ public interface ReportOrderMapper {
     @Mapping(target = "paymentStatus", expression = "java(resolvePaymentStatus(order, payment))")
     @Mapping(target = "paymentMethod", expression = "java(payment != null ? payment.getPaymentMethod() : null)")
     @Mapping(target = "paymentMethodName", expression = "java(payment != null && payment.getPaymentMethod() != null ? payment.getPaymentMethod().getDisplayName() : null)")
-    ReportOrderDto toDto(Order order, OrderItemDetail item, Payment payment);
+
+    @Mapping(target = "address", expression = "java(address != null ? address.getAddress() : null)")
+    @Mapping(target = "recipientName", expression = "java(address != null ? address.getRecipientName() : null)")
+    @Mapping(target = "recipientPhone", expression = "java(address != null ? address.getPhoneNumber() : null)")
+    ReportOrderDto toDto(Order order, OrderItemDetail item, Payment payment, Addresses address);
 
     default String resolveUsername(User user) {
-        if (user == null) {
-            return null;
-        }
+        if (user == null) return null;
         String first = user.getFirstName() != null ? user.getFirstName().trim() : "";
         String last = user.getLastName() != null ? user.getLastName().trim() : "";
         String full = (first + " " + last).trim();

@@ -18,6 +18,9 @@ import java.util.Date;
 @Service
 @RequiredArgsConstructor
 public class JwtServiceImpl implements JwtService {
+    private static final String TOKEN_TYPE_CLAIM = "token_type";
+    private static final String ACCESS_TOKEN_TYPE = "access";
+    private static final String REFRESH_TOKEN_TYPE = "refresh";
 
     private final JwtProperties jwtProperty;
 
@@ -25,7 +28,8 @@ public class JwtServiceImpl implements JwtService {
     public String generateAccessToken(User user) {
         return generateToken(
                 user,
-                jwtProperty.getAccessExpiration()
+            jwtProperty.getAccessExpiration(),
+            ACCESS_TOKEN_TYPE
         );
     }
 
@@ -34,7 +38,8 @@ public class JwtServiceImpl implements JwtService {
     public String generateRefreshToken(User user) {
         return generateToken(
                 user,
-                jwtProperty.getRefreshExpiration()
+            jwtProperty.getRefreshExpiration(),
+            REFRESH_TOKEN_TYPE
         );
     }
 
@@ -45,16 +50,26 @@ public class JwtServiceImpl implements JwtService {
 
     @Override
     public boolean isValid(String token, UserDetails userDetails) {
+        return isValidToken(token, userDetails, ACCESS_TOKEN_TYPE);
+    }
+
+    @Override
+    public boolean isValidRefreshToken(String token, UserDetails userDetails) {
+        return isValidToken(token, userDetails, REFRESH_TOKEN_TYPE);
+    }
+
+    private boolean isValidToken(String token, UserDetails userDetails, String expectedType) {
         try {
-            String username = extractUsername(token);
-            return username.equals(userDetails.getUsername())
+            Claims claims = extractAllClaims(token);
+            return expectedType.equals(claims.get(TOKEN_TYPE_CLAIM, String.class))
+                    && claims.getSubject().equals(userDetails.getUsername())
                     && !isExpired(token);
         } catch (io.jsonwebtoken.JwtException | IllegalArgumentException e) {
             return false;
         }
     }
 
-    private String generateToken(User user, Long expiration) {
+    private String generateToken(User user, Long expiration, String tokenType) {
 
         String username = user.getPhoneNumber() != null
                 ? user.getPhoneNumber()
@@ -63,6 +78,7 @@ public class JwtServiceImpl implements JwtService {
         return Jwts.builder()
                 .subject(username)
                 .claim("role", user.getRole().name())
+                .claim(TOKEN_TYPE_CLAIM, tokenType)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expiration))
                 .signWith(signingKey(), Jwts.SIG.HS256)

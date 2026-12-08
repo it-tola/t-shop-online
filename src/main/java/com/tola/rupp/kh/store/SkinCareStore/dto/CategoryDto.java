@@ -1,5 +1,7 @@
 package com.tola.rupp.kh.store.SkinCareStore.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateDeserializer;
@@ -15,6 +17,7 @@ import java.util.UUID;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class CategoryDto implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
@@ -23,6 +26,10 @@ public class CategoryDto implements Serializable {
     private String name;
     private String slug;
     private String description;
+
+    @JsonAlias({"image"})
+    private String imageUrl;
+
     private Boolean isActive;
     @JsonSerialize(using = LocalDateSerializer.class)
     @JsonDeserialize(using = LocalDateDeserializer.class)
@@ -31,4 +38,4 @@ public class CategoryDto implements Serializable {
     @JsonSerialize(using = LocalDateSerializer.class)
     @JsonDeserialize(using = LocalDateDeserializer.class)
     private LocalDate updatedAt;
-};
+}

@@ -98,6 +98,7 @@ class JwtAuthenticationFilterTest {
         when(jwtService.extractUsername(token)).thenReturn("jane@example.com");
         when(userDetailsService.loadUserByUsername("jane@example.com")).thenReturn(userDetails);
         when(jwtService.isValid(token, userDetails)).thenReturn(true);
+        when(userDetails.isEnabled()).thenReturn(true);
         List<GrantedAuthority> authorities = Collections.emptyList();
         doReturn(authorities).when(userDetails).getAuthorities();
 
@@ -117,10 +118,26 @@ class JwtAuthenticationFilterTest {
         when(jwtService.extractUsername(token)).thenReturn("jane@example.com");
         when(userDetailsService.loadUserByUsername("jane@example.com")).thenReturn(userDetails);
         when(jwtService.isValid(token, userDetails)).thenReturn(false);
+        when(userDetails.isEnabled()).thenReturn(true);
 
         filter.doFilterInternal(request, response, filterChain);
 
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        verify(filterChain).doFilter(request, response);
+    }
+
+    @Test
+    void doFilterInternal_disabledUser_doesNotSetAuthentication() throws Exception {
+        String token = "valid.jwt.token";
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(jwtService.extractUsername(token)).thenReturn("jane@example.com");
+        when(userDetailsService.loadUserByUsername("jane@example.com")).thenReturn(userDetails);
+        when(userDetails.isEnabled()).thenReturn(false);
+
+        filter.doFilterInternal(request, response, filterChain);
+
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        verify(jwtService, never()).isValid(anyString(), any(UserDetails.class));
         verify(filterChain).doFilter(request, response);
     }
 

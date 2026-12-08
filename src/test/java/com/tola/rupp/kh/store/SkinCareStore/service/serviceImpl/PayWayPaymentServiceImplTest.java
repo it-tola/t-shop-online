@@ -272,4 +272,70 @@ class PayWayPaymentServiceImplTest {
         verify(addToCartService).clearActiveCartItems(user);
         verify(barCodeService).markBarcodesSold(product.getId(), 2);
     }
+
+    @Test
+    @DisplayName("createQrPurchase calls generate-qr JSON API and saves pending payment")
+    void createQrPurchase_Success_CallsGenerateQrAndSavesPendingPayment() {
+        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+        when(paymentRepository.findByOrder_Id(orderId)).thenReturn(Optional.empty());
+        when(generateCodeNumber.generateCodeGetWay()).thenReturn("TLK000048");
+        when(properties.merchantId()).thenReturn("ec479723");
+        when(properties.apiKey()).thenReturn("TEST_API_KEY");
+        when(properties.callbackUrl()).thenReturn("https://example.com/callback");
+
+        PayWayQrPurchaseResponse payWayResponse = new PayWayQrPurchaseResponse(
+                null,
+                null,
+                "000201010212...",
+                "abamobilebank://pay",
+                null,
+                "data:image/png;base64,ABC",
+                new PayWayQrPurchaseResponse.Status("0", "Success")
+        );
+        when(payWayClient.generateQr(any())).thenReturn(payWayResponse);
+
+        PayWayPurchaseRequest request = new PayWayPurchaseRequest(
+                orderId, new BigDecimal("50.00"), "USD", "Test", "User", "test@example.com", "012345678", null
+        );
+
+        PayWayQrPurchaseResponse result = payWayPaymentService.createQrPurchase(request);
+
+        assertThat(result.orderId()).isEqualTo(orderId);
+        assertThat(result.tranId()).isEqualTo("TLK000048");
+        assertThat(result.qrString()).isEqualTo("000201010212...");
+        assertThat(result.abapayDeeplink()).isEqualTo("abamobilebank://pay");
+        assertThat(result.qrImage()).isEqualTo("data:image/png;base64,ABC");
+        verify(payWayClient).generateQr(any());
+        verify(paymentRepository).saveAndFlush(any(Payment.class));
+    }
+
+    @Test
+    @DisplayName("createQrPurchase throws 502 Bad Gateway when PayWay returns HTTP error")
+    void createQrPurchase_WhenPayWayFails_ThrowsBadGateway() {
+        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+        when(paymentRepository.findByOrder_Id(orderId)).thenReturn(Optional.empty());
+        when(generateCodeNumber.generateCodeGetWay()).thenReturn("TLK000049");
+        when(properties.merchantId()).thenReturn("ec479723");
+        when(properties.apiKey()).thenReturn("TEST_API_KEY");
+        when(properties.callbackUrl()).thenReturn("https://example.com/callback");
+
+        org.springframework.web.client.HttpClientErrorException forbidden =
+                org.springframework.web.client.HttpClientErrorException.create(
+                        org.springframework.http.HttpStatus.FORBIDDEN,
+                        "Forbidden",
+                        org.springframework.http.HttpHeaders.EMPTY,
+                        "{\"status\":{\"code\":21,\"message\":\"End of API lifetime.\"}}".getBytes(),
+                        java.nio.charset.StandardCharsets.UTF_8
+                );
+        when(payWayClient.generateQr(any())).thenThrow(forbidden);
+
+        PayWayPurchaseRequest request = new PayWayPurchaseRequest(
+                orderId, new BigDecimal("50.00"), "USD", "Test", "User", "test@example.com", "012345678", null
+        );
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> payWayPaymentService.createQrPurchase(request))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("502 BAD_GATEWAY")
+                .hasMessageContaining("End of API lifetime.");
+    }
 }

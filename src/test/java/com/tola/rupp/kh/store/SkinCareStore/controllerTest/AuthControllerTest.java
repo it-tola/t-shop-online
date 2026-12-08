@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tola.rupp.kh.store.SkinCareStore.common.enums.Role;
 import com.tola.rupp.kh.store.SkinCareStore.common.enums.UserStatus;
 import com.tola.rupp.kh.store.SkinCareStore.controller.AuthController;
+import com.tola.rupp.kh.store.SkinCareStore.dto.AddressDto;
 import com.tola.rupp.kh.store.SkinCareStore.dto.EncryptedPayloadDto;
 import com.tola.rupp.kh.store.SkinCareStore.dto.auth.*;
 import com.tola.rupp.kh.store.SkinCareStore.dto.request.GoogleLoginRequest;
@@ -394,5 +395,31 @@ class AuthControllerTest {
         verify(payloadDecryptionService).extractAesKey(any());
         verify(payloadDecryptionService).decryptWithKey(any(), eq(fakeAesKey));
         verify(authService).register(any(RegisterRequest.class), any(), any());
+    }
+
+    @Test
+    @DisplayName("GET /auth/viewAll - returns paginated users with address and addresses")
+    void viewAll_returnsUsersWithAddresses() throws Exception {
+        AddressDto addrDto = AddressDto.builder()
+                .address("Russian Federation Blvd, Phnom Penh")
+                .isDefault(true)
+                .build();
+
+        AuthResponse userResponse = sampleAuthResponse();
+        userResponse.setAddress("Russian Federation Blvd, Phnom Penh");
+        userResponse.setAddresses(List.of(addrDto));
+
+        org.springframework.data.domain.Page<AuthResponse> page =
+                new org.springframework.data.domain.PageImpl<>(List.of(userResponse));
+        when(authService.handleGetAllUser(any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(page);
+
+        mockMvc.perform(get("/auth/viewAll")
+                        .param("page", "0")
+                        .param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.content[0].address").value("Russian Federation Blvd, Phnom Penh"))
+                .andExpect(jsonPath("$.content[0].addresses[0].address").value("Russian Federation Blvd, Phnom Penh"));
     }
 }

@@ -3,6 +3,7 @@ package com.tola.rupp.kh.store.SkinCareStore.common.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -24,8 +25,11 @@ public class ChatSession extends BaseEntity {
     @JoinColumn(name="user_id")
     private User user;
 
-    @Column(name = "title")
+    @Column(name = "title", length = 120)
     private String title;
+
+    @Column(name = "last_message_at")
+    private LocalDateTime lastMessageAt;
 
     @OneToMany(
             mappedBy = "chatSession",

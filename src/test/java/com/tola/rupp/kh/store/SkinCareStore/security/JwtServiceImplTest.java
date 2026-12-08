@@ -110,6 +110,7 @@ class JwtServiceImplTest {
     @Test
     void generateRefreshToken_usesRefreshExpiration_andIsIndependentOfAccessToken() {
         when(user.getPhoneNumber()).thenReturn("0123456789");
+        when(userDetails.getUsername()).thenReturn("0123456789");
 
         String accessToken = jwtService.generateAccessToken(user);
         String refreshToken = jwtService.generateRefreshToken(user);
@@ -117,5 +118,8 @@ class JwtServiceImplTest {
         assertThat(refreshToken).isNotNull().isNotBlank();
         assertThat(refreshToken).isNotEqualTo(accessToken);
         assertThat(jwtService.extractUsername(refreshToken)).isEqualTo("0123456789");
+        assertThat(jwtService.isValid(refreshToken, userDetails)).isFalse();
+        assertThat(jwtService.isValidRefreshToken(refreshToken, userDetails)).isTrue();
+        assertThat(jwtService.isValidRefreshToken(accessToken, userDetails)).isFalse();
     }
 }

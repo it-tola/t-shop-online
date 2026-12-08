@@ -20,3 +20,6 @@ captcha:
   turnstile:
     enabled: false
 
+llm:
+  enabled: false
+

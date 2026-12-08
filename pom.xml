@@ -24,7 +24,9 @@
         <lombok.version>1.18.46</lombok.version>
         <telegrambots.version>6.9.7.1</telegrambots.version>
         <postgresql.version>42.7.14</postgresql.version>
+        <jackson-2-bom.version>2.21.8</jackson-2-bom.version>
         <bouncycastle.version>1.86</bouncycastle.version>
+        <jackson-bom.version>3.1.8</jackson-bom.version>
         <poi.version>6.0.0</poi.version>
         <logback.version>1.6.5</logback.version>
     </properties>
@@ -151,6 +153,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-aspectj</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
 
         <dependency>

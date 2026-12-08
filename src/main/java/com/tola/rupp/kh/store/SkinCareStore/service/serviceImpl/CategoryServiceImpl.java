@@ -1,11 +1,13 @@
 package com.tola.rupp.kh.store.SkinCareStore.service.serviceImpl;
 
+import com.tola.rupp.kh.store.SkinCareStore.Mapper.CategoryMapper;
 import com.tola.rupp.kh.store.SkinCareStore.Repository.CategoryRepository;
 import com.tola.rupp.kh.store.SkinCareStore.common.entity.Category;
 import com.tola.rupp.kh.store.SkinCareStore.dto.CategoryDto;
 import com.tola.rupp.kh.store.SkinCareStore.exception.DuplicateResourceException;
 import com.tola.rupp.kh.store.SkinCareStore.exception.ResourceNotFoundException;
 import com.tola.rupp.kh.store.SkinCareStore.service.CategoryService;
+import com.tola.rupp.kh.store.SkinCareStore.service.CloudinaryService;
 import com.tola.rupp.kh.store.SkinCareStore.util.SlugUtil;
 import com.tola.rupp.kh.store.SkinCareStore.audit.annotation.Auditable;
 import com.tola.rupp.kh.store.SkinCareStore.common.enums.AuditActions;
@@ -13,6 +15,7 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import lombok.RequiredArgsConstructor;
 
 import java.time.LocalDate;
@@ -25,6 +28,7 @@ import java.util.UUID;
 public class CategoryServiceImpl implements CategoryService {
 
     private final CategoryRepository categoryRepository;
+    private final CloudinaryService cloudinaryService;
 
     @Override
     @Transactional
@@ -60,6 +64,18 @@ public class CategoryServiceImpl implements CategoryService {
         category.setIsActive(true);
         category.setCreatedAt(LocalDate.now());
         return categoryRepository.save(category);
+    }
+
+    @Override
+    @Transactional
+    @CacheEvict(value = "category", allEntries = true)
+    @Auditable(actions = AuditActions.CREATE, module = "CATEGORY", description = "Created Category With Image")
+    public Category create(Category category, MultipartFile image) {
+        if (image != null && !image.isEmpty()) {
+            String uploadedUrl = cloudinaryService.uploadImage(image);
+            category.setImageUrl(uploadedUrl);
+        }
+        return create(category);
     }
 
     @Override
@@ -111,6 +127,10 @@ public class CategoryServiceImpl implements CategoryService {
         existingCategory.setSlug(category.getSlug());
         existingCategory.setDescription(category.getDescription());
 
+        if (category.getImageUrl() != null && !category.getImageUrl().isBlank()) {
+            existingCategory.setImageUrl(category.getImageUrl().trim());
+        }
+
         if (category.getIsActive() != null) {
             existingCategory.setIsActive(category.getIsActive());
         }
@@ -118,6 +138,35 @@ public class CategoryServiceImpl implements CategoryService {
         existingCategory.setUpdatedAt(LocalDate.now());
 
         return categoryRepository.save(existingCategory);
+    }
+
+    @Override
+    @Transactional
+    @CacheEvict(value = "category", allEntries = true)
+    @Auditable(actions = AuditActions.UPDATE, module = "CATEGORY", description = "Updated Category With Image")
+    public Category update(UUID id, Category category, MultipartFile image) {
+        if (image != null && !image.isEmpty()) {
+            String uploadedUrl = cloudinaryService.uploadImage(image);
+            category.setImageUrl(uploadedUrl);
+        }
+        return update(id, category);
+    }
+
+    @Override
+    @Transactional
+    @CacheEvict(value = "category", allEntries = true)
+    @Auditable(actions = AuditActions.UPDATE, module = "CATEGORY", description = "Uploaded Category Image")
+    public Category uploadImage(UUID id, MultipartFile image) {
+        if (image == null || image.isEmpty()) {
+            throw new IllegalArgumentException("Image file must not be empty");
+        }
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Category id not found " + id));
+
+        String uploadedUrl = cloudinaryService.uploadImage(image);
+        category.setImageUrl(uploadedUrl);
+        category.setUpdatedAt(LocalDate.now());
+        return categoryRepository.save(category);
     }
 
     @Override
@@ -147,18 +196,8 @@ public class CategoryServiceImpl implements CategoryService {
         if (categories == null || categories.isEmpty()) {
             return List.of();
         }
-        return categories
-                .stream()
-                .map(c -> CategoryDto.builder()
-                        .id(c.getId())
-                        .name(c.getName())
-                        .description(c.getDescription())
-                        .slug(c.getSlug())
-                        .createdAt(c.getCreatedAt())
-                        .updatedAt(c.getUpdatedAt())
-                        .isActive(c.getIsActive())
-                        .build()
-                )
+        return categories.stream()
+                .map(CategoryMapper.INSTANCE::toResponse)
                 .toList();
     }
 }

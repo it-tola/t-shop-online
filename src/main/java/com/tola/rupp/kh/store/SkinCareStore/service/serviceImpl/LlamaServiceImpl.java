@@ -11,12 +11,16 @@ import com.tola.rupp.kh.store.SkinCareStore.common.entity.ChatSession;
 import com.tola.rupp.kh.store.SkinCareStore.common.entity.User;
 import com.tola.rupp.kh.store.SkinCareStore.config.property.LlamaProperties;
 import com.tola.rupp.kh.store.SkinCareStore.dto.ChatDto;
+import com.tola.rupp.kh.store.SkinCareStore.dto.response.ChatResponse;
+import com.tola.rupp.kh.store.SkinCareStore.dto.response.ChatSessionSummaryDto;
 import com.tola.rupp.kh.store.SkinCareStore.service.LlamaService;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
@@ -32,6 +36,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.time.LocalDateTime;
 
 @Slf4j
 @Service
@@ -100,13 +105,13 @@ public class LlamaServiceImpl implements LlamaService {
     }
 
     @Override
-    public Mono<String> chat(String context, String userMessage, String phoneNumber) {
-        if (!llamaProperties.isEnabled()) {
-            return Mono.just(AI_OFFLINE_MESSAGE);
-        }
-
-        return findOrCreateSessionAndSaveUserMessage(userMessage, phoneNumber)
+    public Mono<ChatResponse> chat(String context, String userMessage, UUID userId, UUID sessionId) {
+        return findOrCreateSessionAndSaveUserMessage(userMessage, userId, sessionId)
                 .flatMap(session -> {
+                    if (!llamaProperties.isEnabled()) {
+                        return saveMessageAsync(session, ROLE_AI, AI_OFFLINE_MESSAGE)
+                                .thenReturn(new ChatResponse(AI_OFFLINE_MESSAGE, session.getId(), session.getTitle()));
+                    }
                     Map<String, Object> body = createRequestBody(context, session, false);
                     return llamaWebClient.post()
                             .uri("/api/chat")
@@ -118,11 +123,13 @@ public class LlamaServiceImpl implements LlamaService {
                             .bodyToMono(String.class)
                             .timeout(llamaProperties.getTimeout())
                             .map(this::extractContent)
-                            .flatMap(reply -> saveMessageAsync(session, ROLE_AI, reply).thenReturn(reply));
-                })
-                .onErrorResume(WebClientRequestException.class, e -> {
-                    log.error("Failed to reach Ollama server: {}", e.getMessage());
-                    return Mono.just(AI_OFFLINE_MESSAGE);
+                            .flatMap(reply -> saveMessageAsync(session, ROLE_AI, reply)
+                                    .thenReturn(new ChatResponse(reply, session.getId(), session.getTitle())))
+                            .onErrorResume(WebClientRequestException.class, e -> {
+                                log.error("Failed to reach Ollama server: {}", e.getMessage());
+                                return saveMessageAsync(session, ROLE_AI, AI_OFFLINE_MESSAGE)
+                                        .thenReturn(new ChatResponse(AI_OFFLINE_MESSAGE, session.getId(), session.getTitle()));
+                            });
                 })
                 .onErrorMap(e -> !(e instanceof ResponseStatusException),
                         e -> new ResponseStatusException(HttpStatus.BAD_GATEWAY, "LLM unreachable", e)
@@ -130,27 +137,42 @@ public class LlamaServiceImpl implements LlamaService {
     }
 
     @Override
-    public Flux<String> chatStream(String context, String userMessage, String phoneNumber) {
-        if (!llamaProperties.isEnabled()) {
-            return Flux.just(AI_OFFLINE_MESSAGE);
+    public Flux<String> chatStream(String context, String userMessage, UUID userId, UUID sessionId) {
+        if (sessionId == null) {
+            return Flux.error(new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Create a chat session before starting a streamed conversation."));
         }
 
         StringBuilder aiAnswer = new StringBuilder();
 
-        return findOrCreateSessionAndSaveUserMessage(userMessage, phoneNumber)
+        return findOrCreateSessionAndSaveUserMessage(userMessage, userId, sessionId)
                 .flatMapMany(session -> {
+                    if (!llamaProperties.isEnabled()) {
+                        return saveMessageAsync(session, ROLE_AI, AI_OFFLINE_MESSAGE)
+                                .thenMany(Flux.just(AI_OFFLINE_MESSAGE));
+                    }
                     Map<String, Object> body = createRequestBody(context, session, true);
                     return llamaWebClient.post()
                             .uri("/api/chat")
                             .bodyValue(body)
                             .retrieve()
+                            .onStatus(HttpStatusCode::isError, response ->
+                                    response.bodyToMono(String.class)
+                                            .map(error -> new ResponseStatusException(response.statusCode(), error)))
                             .bodyToFlux(String.class)
                             .timeout(llamaProperties.getTimeout())
+                            .onErrorResume(WebClientRequestException.class, e -> {
+                                log.error("Failed to reach Ollama server: {}", e.getMessage());
+                                return saveMessageAsync(session, ROLE_AI, AI_OFFLINE_MESSAGE)
+                                        .thenMany(Flux.just(AI_OFFLINE_MESSAGE));
+                            })
                             .map(this::extractStreamContent)
                             .filter(text -> !text.isBlank())
                             .doOnNext(aiAnswer::append)
                             .concatWith(Mono.defer(() ->
-                                    saveMessageAsync(session, ROLE_AI, aiAnswer.toString()).then(Mono.empty())
+                                    aiAnswer.isEmpty()
+                                            ? Mono.empty()
+                                            : saveMessageAsync(session, ROLE_AI, aiAnswer.toString()).then(Mono.empty())
                             ))
                             .doOnError(e -> {
                                 if (!aiAnswer.isEmpty()) {
@@ -165,26 +187,40 @@ public class LlamaServiceImpl implements LlamaService {
                 );
     }
 
-    private Mono<ChatSession> findOrCreateSessionAndSaveUserMessage(String message, String identifier) {
+    private Mono<ChatSession> findOrCreateSessionAndSaveUserMessage(String message, UUID userId, UUID sessionId) {
         return Mono.fromCallable(() -> {
-                    User user = userRepository.findByPhoneNumber(identifier)
-                            .or(() -> userRepository.findByEmail(identifier))
-                            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found: " + identifier));
+                    User user = userRepository.findById(userId)
+                            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authenticated user not found."));
 
-                    ChatSession session = chatSessionRepository
-                            .findFirstByUser_IdAndIsActiveTrueOrderByCreatedAtDesc(user.getId())
-                            .orElseGet(() -> {
-                                ChatSession newSession = new ChatSession();
-                                newSession.setUser(user);
-                                newSession.setIsActive(true);
-                                newSession.setTitle(message.length() > 50 ? message.substring(0, 50) : message);
-                                return chatSessionRepository.save(newSession);
-                            });
+                    ChatSession session;
+                    if (sessionId == null) {
+                        session = new ChatSession();
+                        session.setUser(user);
+                        session.setIsActive(true);
+                    } else {
+                        session = chatSessionRepository.findByIdAndUser_Id(sessionId, userId)
+                                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat session not found."));
+                    }
+
+                    if (session.getTitle() == null || session.getTitle().isBlank() || "New chat".equals(session.getTitle())) {
+                        session.setTitle(createTitle(message));
+                    }
+                    session.setLastMessageAt(LocalDateTime.now());
+                    session = chatSessionRepository.save(session);
 
                     saveMessage(session, ROLE_USER, message);
                     return session;
                 })
                 .subscribeOn(Schedulers.boundedElastic());
+    }
+
+    private String createTitle(String message) {
+        String title = message.strip().replaceAll("\\s+", " ");
+        int codePointCount = title.codePointCount(0, title.length());
+        if (codePointCount <= 80) {
+            return title;
+        }
+        return title.substring(0, title.offsetByCodePoints(0, 77)).stripTrailing() + "...";
     }
 
     @SuppressWarnings("SameParameterValue")
@@ -248,10 +284,41 @@ public class LlamaServiceImpl implements LlamaService {
     }
 
     @Override
+    @Transactional
+    public ChatSessionSummaryDto createSession(UUID userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authenticated user not found."));
+        ChatSession session = new ChatSession();
+        session.setUser(user);
+        session.setIsActive(true);
+        session.setTitle("New chat");
+        session.setLastMessageAt(LocalDateTime.now());
+        return toSummary(chatSessionRepository.save(session));
+    }
+
+    @Override
     @Transactional(readOnly = true)
-    public List<ChatDto> getMessagesBySessionId(UUID sessionId) {
+    public Page<ChatSessionSummaryDto> getHistory(UUID userId, Pageable pageable) {
+        return chatSessionRepository.findAllByUser_IdOrderByLastMessageAtDesc(userId, pageable)
+                .map(this::toSummary);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ChatDto> getMessagesBySessionId(UUID userId, UUID sessionId) {
+        chatSessionRepository.findByIdAndUser_Id(sessionId, userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat session not found."));
         List<ChatMessage> messages =
                 chatMessageRepository.findByChatSession_IdOrderByCreatedAtAsc(sessionId);
         return chatMessageMapper.toDtoList(messages);
+    }
+
+    private ChatSessionSummaryDto toSummary(ChatSession session) {
+        return new ChatSessionSummaryDto(
+                session.getId(),
+                session.getTitle(),
+                session.getCreatedAt(),
+                session.getLastMessageAt()
+        );
     }
 }

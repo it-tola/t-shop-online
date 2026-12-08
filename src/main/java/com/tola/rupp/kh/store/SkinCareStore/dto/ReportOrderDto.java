@@ -34,4 +34,8 @@ public class ReportOrderDto {
     private String username;
 
     private LocalDateTime orderDate;
+
+    private String address;
+    private String recipientName;
+    private String recipientPhone;
 }

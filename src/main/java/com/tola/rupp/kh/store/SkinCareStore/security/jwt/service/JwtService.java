@@ -13,4 +13,6 @@ public interface JwtService {
 
     boolean isValid(String token, UserDetails userDetails);
 
+    boolean isValidRefreshToken(String token, UserDetails userDetails);
+
 }

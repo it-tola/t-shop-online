@@ -35,8 +35,21 @@ public class PayWayClient {
     }
 
     /**
-     * QR Code / DeepLink purchase (returns JSON with qr_string and deeplink)
-     * payment_option must be set to 'abapay_khqr_deeplink'
+     * Generate dynamic KHQR / DeepLink via ABA PayWay QR API v1 (JSON).
+     * Endpoint: api/payment-gateway/v1/payments/generate-qr
+     */
+    public PayWayQrPurchaseResponse generateQr(Map<String, Object> body) {
+        return restClient.post()
+                .uri("api/payment-gateway/v1/payments/generate-qr")
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .body(PayWayQrPurchaseResponse.class);
+    }
+
+    /**
+     * Legacy QR Code / DeepLink purchase via /payments/purchase
      */
     public PayWayQrPurchaseResponse purchaseQr(MultiValueMap<String, Object> form) {
         return restClient.post()

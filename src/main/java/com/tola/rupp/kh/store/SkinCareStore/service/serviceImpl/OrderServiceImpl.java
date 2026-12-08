@@ -23,9 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -33,6 +33,7 @@ public class OrderServiceImpl implements OrderService {
 
     private final OrderRepository orderRepository;
     private final OrderItemDetailRepository orderItemDetailRepository;
+    private final Addressrepository addressRepository;
     private final UserRepository userRepository;
     private final ProductRepository productRepository;
     private final GenerateCodeNumber generateCodeNumber;
@@ -100,71 +101,43 @@ public class OrderServiceImpl implements OrderService {
         return List.of();
     }
 
-
     @Override
     @Transactional(readOnly = true)
     public List<ReportOrderDto> getOrderReport() {
-        // 1. This now gets everything (User, Items, Product, Payment) in ONE query
-        return orderRepository.findAllByOrderByCreatedAtDesc()
-                .stream()
-                .flatMap(order -> {
-                    // 2. Access the payment directly from the 'order' object (No DB call here!)
-                    Payment payment = order.getPayment();
+        List<Order> orders = orderRepository.findAllByOrderByCreatedAtDesc();
+        Map<UUID, Addresses> defaultAddresses = loadDefaultAddresses(orders);
 
-                    return order.getOrderItemDetails().stream()
-                            .map(item -> reportOrderMapper.toDto(order, item, payment));
-                })
-                .toList();
+        return mapOrdersToReport(orders, defaultAddresses);
     }
-
-//    @Override
-//    @Transactional(readOnly = true)
-//    public List<ReportOrderDto> getOrderReport() {
-//        return orderRepository.findAllByOrderByCreatedAtDesc()
-//                .stream()
-//                .flatMap(order -> {
-//                    Payment payment = paymentRepository.findByOrder(order).orElse(null);
-//                    PaymentMethod paymentMethod = (payment != null) ? payment.getPaymentMethod() : null;
-//                    return order.getOrderItemDetails().stream()
-//                            .map(item -> reportOrderMapper.toDto(order, item, payment, paymentMethod));
-//                })
-//                .toList();
-//    }
 
     @Override
     @Transactional(readOnly = true)
     public List<ReportOrderDto> findByUserOrderReport(UUID userId) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() ->new ResourceNotFoundException(
+                .orElseThrow(() -> new ResourceNotFoundException(
                         "User not found with id: " + userId
                 ));
 
-        // When queried for an admin account, return all store orders
-        // since administrators monitor the store rather than place customer orders
+        // Admins see all orders
         if (user.getRole() == Role.ROLE_ADMIN || user.getRole() == Role.ROLE_SUPER_ADMIN) {
             return getOrderReport();
         }
 
-        return orderRepository.findByUser_IdOrderByCreatedAtDesc(user.getId())
-                .stream()
-                .flatMap(
-                        order -> {
-                            Payment payment = order.getPayment();
-                            return order.getOrderItemDetails().stream()
-                                    .map(item -> reportOrderMapper.toDto(order, item, payment));
-                        }
-                ).toList();
+        List<Order> orders = orderRepository.findByUser_IdOrderByCreatedAtDesc(user.getId());
+        Map<UUID, Addresses> defaultAddresses = loadDefaultAddresses(orders);
+
+        return mapOrdersToReport(orders, defaultAddresses);
     }
 
     @Override
     @Transactional
     @Auditable(actions = AuditActions.UPDATE, module = "ORDER", description = "Updated Order Status")
     public Order updateStatusOrder(UUID id, Order order) {
-        Order orderNotFound = orderRepository
+        Order existing = orderRepository
                 .findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
-        orderNotFound.setOrderStatus(order.getOrderStatus());
-        return orderRepository.save(orderNotFound);
+        existing.setOrderStatus(order.getOrderStatus());
+        return orderRepository.save(existing);
     }
 
     @Override
@@ -178,5 +151,49 @@ public class OrderServiceImpl implements OrderService {
                 .orElse(null);
 
         return orderIteamMapper.toOrderDetailResponse(order, payment);
+    }
+
+    // ── Private helpers ─────────────────────────────────────────────
+
+    /**
+     * Batch-loads the default address for every distinct user in the given orders.
+     * Returns a Map keyed by userId → their default Addresses entity.
+     */
+    private Map<UUID, Addresses> loadDefaultAddresses(List<Order> orders) {
+        Set<UUID> userIds = orders.stream()
+                .map(Order::getUser)
+                .filter(Objects::nonNull)
+                .map(User::getId)
+                .collect(Collectors.toSet());
+
+        if (userIds.isEmpty()) {
+            return Map.of();
+        }
+
+        return addressRepository.findDefaultByUserIds(userIds).stream()
+                .collect(Collectors.toMap(
+                        a -> a.getUser().getId(),
+                        Function.identity(),
+                        (first, _) -> first   // keep the first if a user somehow has two defaults
+                ));
+    }
+
+    /**
+     * Maps a list of orders into flat ReportOrderDto rows, one per order-item,
+     * enriched with payment and address data.
+     */
+    private List<ReportOrderDto> mapOrdersToReport(List<Order> orders,
+                                                    Map<UUID, Addresses> defaultAddresses) {
+        return orders.stream()
+                .flatMap(order -> {
+                    Payment payment = order.getPayment();
+                    Addresses address = order.getUser() != null
+                            ? defaultAddresses.get(order.getUser().getId())
+                            : null;
+
+                    return order.getOrderItemDetails().stream()
+                            .map(item -> reportOrderMapper.toDto(order, item, payment, address));
+                })
+                .toList();
     }
 }
