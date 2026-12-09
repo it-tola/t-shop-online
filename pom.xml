@@ -13,8 +13,8 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.tola.rupp.kh.store</groupId>
-    <artifactId>SkinCareStore</artifactId>
+    <groupId>com.it_tola</groupId>
+    <artifactId>tola-store</artifactId>
     <version>0.0.1-SNAPSHOT</version>
 
     <properties>

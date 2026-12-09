@@ -79,9 +79,9 @@ spring:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
       properties:
-        spring.json.trusted.packages: com.tola.rupp.kh.store.SkinCareStore
+        spring.json.trusted.packages: com.it_tola.tola_store
         spring.json.use.type.headers: false
-        spring.json.value.default.type: com.tola.rupp.kh.store.SkinCareStore.event.OrderPlacedEvent
+        spring.json.value.default.type: com.it_tola.tola_store.event.tola_store.OrderPlacedEvent
         # Reduce reconnect storm when broker is unreachable
         reconnect.backoff.ms: 5000
         reconnect.backoff.max.ms: 30000
@@ -145,7 +145,7 @@ springdoc:
   api-docs:
     path: /v3/api-docs
     enabled: ${SWAGGER_ENABLED:true}
-  packages-to-scan: com.tola.rupp.kh.store.SkinCareStore
+  packages-to-scan: com.it_tola.tola_store
 
 jwt:
   secret: ${JWT_SECRET:change-me-to-a-long-secret-before-production}
@@ -196,7 +196,7 @@ llm:
 logging:
   level:
     root: INFO
-    com.tola.rupp.kh.store.SkinCareStore: DEBUG
+    com.it_tola.tola_store: DEBUG
     org.springframework.web: INFO
     org.springframework.boot.web.servlet.support: INFO
     org.hibernate.SQL: INFO                     # set to DEBUG if you need to debug queries
@@ -241,3 +241,4 @@ captcha:
     excluded-paths:
       - /auth/csrf
       - /security/public-key
+      - /auth/otp/email/send
