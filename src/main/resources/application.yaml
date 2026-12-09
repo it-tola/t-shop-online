@@ -6,14 +6,25 @@ server:
   port: 8080
   servlet:
     context-path: /api/v1
+    session:
+      timeout: 30m
+      tracking-modes:
+        - cookie
+      cookie:
+        name: JSESSIONID
+        http-only: true
+        secure: ${SESSION_COOKIE_SECURE:false}
+        same-site: lax
+        path: /
   address: 0.0.0.0
   compression:
     enabled: true
     mime-types: application/json
     min-response-size: 1024
+
 app:
   cors:
-    allowed-origins: ${ALLOW_ORIGINS:http://localhost:5173,http://localhost,http://localhost,capacitor://localhost,http://localhost:4200,http://tkl.test,https://tola24.namtola4444.workers.dev}
+    allowed-origins: ${ALLOW_ORIGINS:http://localhost:5173,http://localhost,capacitor://localhost,http://localhost:4200,http://tkl.test,https://tola24.namtola4444.workers.dev,https://tolaretail.vercel.app,http://127.0.0.1}
     allowed-methods:
       - GET
       - POST
@@ -25,9 +36,20 @@ app:
       - "*"
     allow-credentials: true
     max-age: 3600
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+      base-path: /actuator  # 👈 Explicitly define the base path for actuator
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
 spring:
-
-
+  config:
+    import: optional:file:.env[.yaml]
   mail:
     host: smtp.gmail.com
     port: 587
@@ -57,60 +79,64 @@ spring:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
       properties:
-        spring.json.trusted.packages: com.tola.rupp.kh.store.SkinCareStore
+        spring.json.trusted.packages: com.it_tola.tola_store
         spring.json.use.type.headers: false
-        spring.json.value.default.type: com.tola.rupp.kh.store.SkinCareStore.event.OrderPlacedEvent
+        spring.json.value.default.type: com.it_tola.tola_store.event.tola_store.OrderPlacedEvent
         # Reduce reconnect storm when broker is unreachable
         reconnect.backoff.ms: 5000
         reconnect.backoff.max.ms: 30000
         retry.backoff.ms: 5000
+
   datasource:
-#    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/app}
-#    username: ${SPRING_DATASOURCE_USERNAME:postgres}
-#    password: ${SPRING_DATASOURCE_PASSWORD:postgres_pass}
-#    driver-class-name: org.postgresql.Driver
-##  datasource:
-#    url: ${DB_URL:jdbc:postgresql://localhost:14333/skin_care_store}
-#    username: ${DB_USER:skinCareStore}
-#    password: ${DB_PASSWORD:skinCareStore}
-    url: ${DB_URL:jdbc:postgresql://ep-late-scene-axw3m0sg-pooler.c-4.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require}
-    username: ${DB_USER:neondb_owner}
-    password: ${DB_PASSWORD:npg_eYLDSOc05pdI}
+    url: ${DB_URL:jdbc:postgresql://localhost:14333/skin_care_store}
+#    url: ${DB_URL:jdbc:postgresql://localhost:5432/skin_care_store}
+#    username: ${DB_USER:papa-tola}
+    username: ${DB_USER:skinCareStore}
+#    password: ${DB_PASSWORD:Tola.dev001}
+    password: ${DB_PASSWORD:skinCareStore}
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2
       connection-timeout: 30000
       initialization-fail-timeout: -1   # don't crash startup if DB is still waking
-      idle-timeout: 120000
-      max-lifetime: 600000
+      keepalive-time: 30000             # Send keep-alive every 30s to keep Neon awake & pool active
+      max-lifetime: 300000              # 5 minutes, less than Neon's connection timeout
+      idle-timeout: 60000               # 1 minute
+      connection-test-query: SELECT 1   # Validates connection before giving it to queries
 
   mvc:
     async:
       request-timeout: 200000
 
   data:
-  #   redis:
-  #     host: ${REDIS_HOST:localhost}
-  #     port: ${REDIS_PORT:6379}
-  #     timeout: 2000ms
     redis:
-      host: credible-pika-122712.upstash.io
-      port: 6379
+      host: ${REDIS_HOST:credible-pika-122712.upstash.io}
+      port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:gQAAAAAAAd9YAAIgcDE4M2VhNTA4MjU0Nzg0MTY4ODYwN2RjNGVmYjFlNzUzMg}
-      timeout: 2000ms
+      timeout: 5s                    # command timeout (increased from 2s for remote Upstash)
+      connect-timeout: 5s            # connection establishment timeout
       ssl:
         enabled: true
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 4
+          min-idle: 1
+          max-wait: 3s              # max wait for a pooled connection
+        shutdown-timeout: 200ms
 
   cache:
     type: redis
 
   jpa:
     open-in-view: false
+    hibernate:
+      ddl-auto: update
     properties:
-        hibernate:
-          default_batch_fetch_size: 50
-          generate_statistics: false   # was true — caused constant SQL stats logging
+      hibernate:
+        default_batch_fetch_size: 50
+        generate_statistics: false   # was true — caused constant SQL stats logging
 
 springdoc:
   swagger-ui:
@@ -119,11 +145,13 @@ springdoc:
   api-docs:
     path: /v3/api-docs
     enabled: ${SWAGGER_ENABLED:true}
-  packages-to-scan: com.tola.rupp.kh.store.SkinCareStore
+  packages-to-scan: com.it_tola.tola_store
+
 jwt:
   secret: ${JWT_SECRET:change-me-to-a-long-secret-before-production}
-  access-expiration: ${JWT_ACCESS_EXPIRATION:604800000}
-  refresh-expiration: ${JWT_REFRESH_EXPIRATION:900000}
+  access-expiration: ${JWT_ACCESS_EXPIRATION:900000}        # 15 minutes (short-lived access token)
+  refresh-expiration: ${JWT_REFRESH_EXPIRATION:604800000}  # 7 days (refresh token)
+
 twilio:
   account-sid: ${TWILIO_ACCOUNT_SID:ACb851388fab7cd0d3dba242bbaa042cd2}
   auth-token: ${TWILIO_AUTH_TOKEN:a09a520704423f5ca68c6dfbeb8c1fde}
@@ -137,30 +165,29 @@ bakong:
   mobile-number: "+855 963279360"
   merchant-name: Nam Tola
   merchant-city: Phnom Penh
-payway:
-  # Sandbox. Swap for the production host + production keys when ABA gives you live credentials.
-  base-url: https://checkout-sandbox.payway.com.kh/
-#  base-url: https://checkout.payway.com.kh/
-  merchant-id: ${PAYWAY_MERCHANT_ID:ec479723}      # e.g. ec000002 (from the sandbox email)
-  api-key: ${PAYWAY_API_KEY:EB7FF01BE62C453358F07E3833A0B8580132D6C8}              # the API key from the same email. Never commit it.
 
-  # Must be PUBLIC URLs and the domain must be whitelisted in your PayWay merchant profile.
-  # For local testing use a tunnel (ngrok / cloudflared) and whitelist that domain.
-  return-url: https://YOUR-TUNNEL.ngrok-free.app/api/payway/callback
-  cancel-url: https://YOUR-TUNNEL.ngrok-free.app/cancel.html
-  continue-success-url: https://YOUR-TUNNEL.ngrok-free.app/thank-you.html
+payway:
+  base-url: https://checkout-sandbox.payway.com.kh/
+  merchant-id: ${PAYWAY_MERCHANT_ID:ec479723}      # e.g. ec000002 (from the sandbox email)
+  api-key: ${PAYWAY_API_KEY:EB7FF01BE62C453358F07E3833A0B8580132D6C8}             # the API key from the same email. Never commit it.
+  return-url: ${PAYWAY_RETURN_URL:https://YOUR-TUNNEL.ngrok-free.app/api/v1/payments/payway/callback}
+  cancel-url: ${PAYWAY_CANCEL_URL:https://YOUR-TUNNEL.ngrok-free.app/cancel.html}
+  callback-url: ${PAYWAY_CALLBACK_URL:https://YOUR-TUNNEL.ngrok-free.app/api/v1/payments/payway/callback}
+  continue-success-url: ${PAYWAY_CONTINUE_SUCCESS_URL:https://YOUR-TUNNEL.ngrok-free.app/thank-you.html}
 
 cloudinary:
   cloud-name: ${CLOUDBINARY_CLOUD_NAME:dhbko4pck}
   api-key: ${CLOUDBINARY_API_KEY:791967188647332}
   api-secret: ${CLOUDBINARY_API_SECRET:cDa4goP1A8_hoSAvLqKv8eV6XaY}
+
 google:
   oauth:
     client-ids:
       - 731941916866-ddbasncoom4l5s6bl88rl48pe2l7f1cd.apps.googleusercontent.com
       - 731941916866-v6bqsb3eekasrn170k700nis50c2tbto.apps.googleusercontent.com
+
 llm:
-  enabled: ${LLAMA_ENABLED:false}    # default OFF — set env LLAMA_ENABLED=true when Ollama is running
+  enabled: ${LLAMA_ENABLED:true}    # Ollama is enabled by default; set LLAMA_ENABLED=false to disable it
   base-url: ${LLM_BASE_URL:http://127.0.0.1:11434}
   model: ${LLM_MODEL:llama3:8b-instruct-q4_0}
   api-key: ${LLM_API_KEY:}
@@ -169,7 +196,7 @@ llm:
 logging:
   level:
     root: INFO
-    com.tola.rupp.kh.store.SkinCareStore: DEBUG
+    com.it_tola.tola_store: DEBUG
     org.springframework.web: INFO
     org.springframework.boot.web.servlet.support: INFO
     org.hibernate.SQL: INFO                     # set to DEBUG if you need to debug queries
@@ -177,6 +204,7 @@ logging:
     org.springframework.web.socket: WARN        # suppress WebSocket heartbeat noise
     org.apache.kafka: WARN                      # suppress Kafka reconnect noise
     org.hibernate.stat: WARN                    # suppress Hibernate statistics (already disabled above)
+
 telegram:
   bot:
     enabled: ${TELEGRAM_BOT_ENABLED:false}
@@ -189,3 +217,28 @@ vapid:
   private:
     key: ${VAPID_PRIVATE_KEY:AONmIfz7K0qVUOPHs0ptzvL_ZNV6k4zjcMBHf0tiIfgZ}
   subject: ${VAPID_SUBJECT:mailto:namtola4444@gmail.com}
+
+captcha:
+  turnstile:
+    enabled: ${TURNSTILE_ENABLED:true}
+    secret-key: ${TURNSTILE_SECRET_KEY:0x4AAAAAAFxIoopF502UsxF7TfZIcuCIa40}
+    verify-url: ${TURNSTILE_VERIFY_URL:https://challenges.cloudflare.com/turnstile/v0/siteverify}
+    fail-open: ${TURNSTILE_FAIL_OPEN:false}
+    timeout-ms: ${TURNSTILE_TIMEOUT_MS:5000}
+    headers:
+      - CF-Turnstile-Response
+      - X-Turnstile-Token
+      - Turnstile-Token
+    methods:
+      - POST
+      - PUT
+      - PATCH
+    protected-paths:
+      - /auth/login
+      - /auth/register
+      - /auth/otp/**
+      - /auth/mfa/**
+    excluded-paths:
+      - /auth/csrf
+      - /security/public-key
+      - /auth/otp/email/send
