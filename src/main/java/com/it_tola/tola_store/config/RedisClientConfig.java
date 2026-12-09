@@ -1,4 +1,4 @@
-//package com.tola.rupp.kh.store.SkinCareStore.config;
+package com.it_tola.tola_store.config;
 //
 //import io.lettuce.core.RedisClient;
 //import org.springframework.beans.factory.annotation.Value;
@@ -21,7 +21,6 @@
 //}
 
 
-package com.tola.rupp.kh.store.SkinCareStore.config;
 
 import io.lettuce.core.RedisClient;
 import io.lettuce.core.RedisURI;
