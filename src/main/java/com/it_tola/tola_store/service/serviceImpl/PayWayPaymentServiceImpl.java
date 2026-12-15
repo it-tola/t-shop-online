@@ -99,9 +99,7 @@ public class PayWayPaymentServiceImpl implements PayWayPaymentService {
             String customFields
     ) {}
 
-    // ------------------------------------------------------------------
     // Purchase
-    // ------------------------------------------------------------------
 
     @Override
     @Transactional
@@ -304,9 +302,7 @@ public class PayWayPaymentServiceImpl implements PayWayPaymentService {
         return payment;
     }
 
-    // ------------------------------------------------------------------
     // Callback
-    // ------------------------------------------------------------------
 
     @Override
     @Transactional
@@ -362,9 +358,7 @@ public class PayWayPaymentServiceImpl implements PayWayPaymentService {
         completeSuccessfulPayment(payment, reference);
     }
 
-    // ------------------------------------------------------------------
     // Check transaction / payment
-    // ------------------------------------------------------------------
 
     @Override
     public PayWayCheckTransactionResponse checkTransaction(String tranId) {
@@ -434,9 +428,7 @@ public class PayWayPaymentServiceImpl implements PayWayPaymentService {
         return checkPayment(payment.getGatewayTransactionId());
     }
 
-    // ------------------------------------------------------------------
     // Completion / cancel
-    // ------------------------------------------------------------------
 
     private void completeSuccessfulPayment(Payment payment, String reference) {
         if (payment.getStatus() == PaymentStatus.PAID) {
@@ -487,9 +479,7 @@ public class PayWayPaymentServiceImpl implements PayWayPaymentService {
         paymentRepository.save(payment);
     }
 
-    // ------------------------------------------------------------------
     // Small helpers
-    // ------------------------------------------------------------------
 
     private boolean isApproved(PayWayCheckTransactionResponse.Data data) {
         return "APPROVED".equalsIgnoreCase(data.paymentStatus())

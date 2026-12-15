@@ -4,15 +4,18 @@ import com.it_tola.tola_store.Mapper.ProductReviewMapper;
 import com.it_tola.tola_store.Repository.ProductRepository;
 import com.it_tola.tola_store.Repository.ProductReviewHelpfulVoteRepository;
 import com.it_tola.tola_store.Repository.ProductReviewRepository;
+import com.it_tola.tola_store.Repository.ProductReviewReplyRepository;
 import com.it_tola.tola_store.Repository.UserRepository;
 import com.it_tola.tola_store.common.entity.Product;
 import com.it_tola.tola_store.common.entity.ProductReview;
 import com.it_tola.tola_store.common.entity.ProductReviewHelpfulVote;
+import com.it_tola.tola_store.common.entity.ProductReviewReply;
 import com.it_tola.tola_store.common.entity.User;
 import com.it_tola.tola_store.common.enums.ReviewStatus;
 import com.it_tola.tola_store.dto.ProductRatingSummary;
 import com.it_tola.tola_store.dto.request.ReviewCreateRequest;
 import com.it_tola.tola_store.dto.response.ReviewResponse;
+import com.it_tola.tola_store.dto.response.ReviewReplyResponse;
 import com.it_tola.tola_store.service.ProductReviewService;
 import lombok.RequiredArgsConstructor;
 import lombok.ToString;
@@ -31,6 +34,7 @@ import java.util.UUID;
 public class ProductReviewServiceImpl implements ProductReviewService {
 
     private final ProductReviewRepository reviewRepository;
+    private final ProductReviewReplyRepository replyRepository;
     private final ProductReviewHelpfulVoteRepository voteRepository;
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
@@ -111,8 +115,36 @@ public class ProductReviewServiceImpl implements ProductReviewService {
                 .build());
     }
 
+    @Override
+    @Transactional
+    public ReviewReplyResponse addReply(UUID productId, UUID reviewId, UUID userId, String comment) {
+        ProductReview review = reviewRepository.findById(reviewId)
+                .filter(found -> found.getProduct().getId().equals(productId))
+                .orElseThrow(() -> new IllegalArgumentException("Review not found for product: " + reviewId));
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
+        ProductReviewReply newReply = ProductReviewReply.builder()
+                .review(review)
+                .user(user)
+                .comment(comment.trim())
+                .build();
+        newReply.setIsActive(true);
+        ProductReviewReply reply = replyRepository.save(newReply);
+        return toReplyResponse(reply);
+    }
+
     private ReviewResponse toResponseWithHelpfulCount(ProductReview review) {
         long helpfulCount = voteRepository.countByReview_IdAndHelpfulTrue(review.getId());
-        return reviewMapper.toResponse(review, helpfulCount);
+        ReviewResponse response = reviewMapper.toResponse(review, helpfulCount);
+        var replies = replyRepository.findByReview_IdOrderByCreatedAtAsc(review.getId())
+                .stream().map(this::toReplyResponse).toList();
+        return new ReviewResponse(response.id(), response.productId(), response.userDisplayName(),
+                response.rating(), response.comment(), response.verifiedPurchase(), response.helpfulCount(),
+                response.createdAt(), replies);
+    }
+
+    private ReviewReplyResponse toReplyResponse(ProductReviewReply reply) {
+        return new ReviewReplyResponse(reply.getId(), reply.getReview().getId(),
+                reply.getUser().getUsername(), reply.getComment(), reply.getCreatedAt());
     }
 }

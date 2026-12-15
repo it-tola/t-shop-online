@@ -160,7 +160,7 @@ twilio:
   mock-mode: ${TWILIO_MOCK_MODE:true}
 
 bakong:
-  access-token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkYXRhIjp7ImlkIjoiMTQ0NmVlNmE2NDBiNDQ3YyJ9LCJpYXQiOjE3ODE5Mjc4NDIsImV4cCI6MTc4OTcwMzg0Mn0.D3ar7_tYRCITgD-oI_AU7W36tMiqQjVDaFDr0XeSmSc
+  access-token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkYXRhIjp7ImlkIjoiNzc4NTliNmI1OWY3NDYyNyJ9LCJpYXQiOjE3OTcwODI3NzUsImV4cCI6MTgwNDg1ODc3NX0.SWrGs6fgJANY1oy7GISoRja3BVi_UcYElW1Ms_vyQtg
   bank-account-id: nam_tola1@bkrt
   mobile-number: "+855 963279360"
   merchant-name: Nam Tola

@@ -242,6 +242,8 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -407,6 +409,42 @@ public class SupportChatServiceImpl implements SupportChatService {
                 .stream()
                 .map(messageMapper::toResponse)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public String getCallPeerLogin(UUID conversationId) {
+        User currentUser = getCurrentUser();
+        SupportConversation conversation = conversationRepository.findById(conversationId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation not found."));
+
+        if (conversation.getStatus() == SupportStatus.CLOSED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This support conversation is closed.");
+        }
+
+        boolean isRequester = conversation.getRequester().getId().equals(currentUser.getId());
+        boolean isSupportAdmin = currentUser.getRole() != null
+                && currentUser.getRole().name().equals("ROLE_ADMIN")
+                && currentUser.isSupportChatEnabled();
+        if (!isRequester && !isSupportAdmin) {
+            throw new AccessDeniedException("Not authorized to call participants in this conversation.");
+        }
+
+        User peer;
+        if (isRequester) {
+            peer = conversation.getAssignedAdmin();
+            if (peer == null) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "No support admin is assigned to this conversation yet.");
+            }
+        } else {
+            User assignedAdmin = conversation.getAssignedAdmin();
+            if (assignedAdmin != null && !assignedAdmin.getId().equals(currentUser.getId())) {
+                throw new AccessDeniedException("This conversation is assigned to another support admin.");
+            }
+            peer = conversation.getRequester();
+        }
+
+        return peer.getUsername();
     }
 
     // ---------------------------------------------------------------

@@ -26,4 +26,7 @@ public interface SupportChatService {
 
     // full message history for one conversation (requester or assigned admin only)
     List<SupportMessageResponse> getMessages(UUID conversationId);
+
+    // Resolve the signaling username for the other authorized chat participant.
+    String getCallPeerLogin(UUID conversationId);
 }

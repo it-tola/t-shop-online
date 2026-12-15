@@ -102,6 +102,10 @@ public class SecurityConfiguration {
                                 "/security/public-key",
                                 "/payments/payway/**",
                                 "/ws/**",
+                                "/call",
+                                "/call/**",
+                                "/api/v1/call",
+                                "/api/v1/call/**",
                                 "/actuator/health",
                                 "/actuator/health/**"
                         )
@@ -159,6 +163,10 @@ public class SecurityConfiguration {
                                 "/product/getAll",
                                 "/category/getAll",
                                 "/ws/**",
+                                "/call",
+                                "/call/**",
+                                "/api/v1/call",
+                                "/api/v1/call/**",
                                 "/reports/best-selling-products",
                                 "/reports/best-selling-product",
                                 "/best-selling-products",

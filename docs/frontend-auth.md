@@ -1,5 +1,7 @@
 # Frontend Authentication Guide
 
+For the Google Identity Services sign-in flow, request/response contract, UI states, and setup checklist, see [Frontend Google Sign-In and Authentication Guide](google-login-frontend.md).
+
 This backend serves the API under `/api/v1`. There is no frontend source tree in this repository, so this guide describes the contract a web or mobile client should follow.
 
 ## Authentication model

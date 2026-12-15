@@ -1,8 +1,8 @@
 package com.it_tola.tola_store.common.enums;
 
 public enum OrderStatus {
-    PENDING,
     PAID,
+    PENDING,
     PROCESSING,
     SHIPPING,
     DELIVERED,

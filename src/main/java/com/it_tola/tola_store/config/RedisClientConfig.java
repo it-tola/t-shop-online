@@ -40,13 +40,16 @@ public class RedisClientConfig {
     @Value("${spring.data.redis.password}")
     private String redisPassword;
 
+    @Value("${spring.data.redis.ssl.enabled:true}")
+    private boolean redisSslEnabled;
+
     @Bean
     public RedisClient redisClient() {
         RedisURI redisURI = RedisURI.builder()
                 .withHost(redisHost)
                 .withPort(redisPort)
                 .withPassword(redisPassword.toCharArray())
-                .withSsl(true)
+                .withSsl(redisSslEnabled)
                 .build();
         return RedisClient.create(redisURI);
     }

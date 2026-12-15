@@ -5,6 +5,7 @@ import com.it_tola.tola_store.common.entity.User;
 import com.it_tola.tola_store.data.MultipleResponse;
 import com.it_tola.tola_store.dto.ProductRatingSummary;
 import com.it_tola.tola_store.dto.request.ReviewCreateRequest;
+import com.it_tola.tola_store.dto.request.ReviewReplyCreateRequest;
 import com.it_tola.tola_store.dto.response.ReviewResponse;
 import com.it_tola.tola_store.service.ProductReviewService;
 import jakarta.validation.Valid;
@@ -94,5 +95,22 @@ public class ProductReviewController {
         reviewService.voteHelpful(reviewId, user.getId(), helpful);
 
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{reviewId}/replies")
+    public ResponseEntity<?> replyToReview(@PathVariable UUID productId, @PathVariable UUID reviewId,
+            @Valid @RequestBody ReviewReplyCreateRequest request,
+            @AuthenticationPrincipal UserDetails currentUser) {
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                    "success", false, "status", 401, "message", "Authentication required."));
+        }
+
+        User user = userRepository.findByEmail(currentUser.getUsername())
+                .or(() -> userRepository.findByPhoneNumber(currentUser.getUsername()))
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Authenticated user not found: " + currentUser.getUsername()));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(reviewService.addReply(productId, reviewId, user.getId(), request.comment()));
     }
 }

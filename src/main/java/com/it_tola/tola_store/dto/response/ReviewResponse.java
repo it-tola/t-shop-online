@@ -11,5 +11,6 @@ public record ReviewResponse(
         String comment,
         boolean verifiedPurchase,
         long helpfulCount,
-        LocalDate createdAt
+        LocalDate createdAt,
+        java.util.List<ReviewReplyResponse> replies
 ) {}

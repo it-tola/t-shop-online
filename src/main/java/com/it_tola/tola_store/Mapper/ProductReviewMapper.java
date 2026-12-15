@@ -38,5 +38,6 @@ public interface ProductReviewMapper {
     @Mapping(target = "createdAt", source = "review.createdAt")
     @Mapping(target = "id", source = "review.id")
     @Mapping(target = "helpfulCount", source = "helpfulCount")
+    @Mapping(target = "replies", ignore = true)
     ReviewResponse toResponse(ProductReview review, long helpfulCount);
 }

@@ -120,6 +120,10 @@ public class BaKongServiceImpl extends BaKongConfig implements BaKongService {
     @Auditable(actions = AuditActions.UPDATE, module = "PAYMENT", description = "Verified Bakong Payment")
     public Map<String, Object> checkPayment(String md5) {
         try {
+            if (md5 == null || md5.isBlank()) {
+                return Map.of("error", "md5 is required");
+            }
+
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
             headers.setBearerAuth(config.getAccessToken());
@@ -136,21 +140,25 @@ public class BaKongServiceImpl extends BaKongConfig implements BaKongService {
             Payment payment = paymentRepository.findByBakongMd5(md5)
                     .orElseThrow(() -> new RuntimeException("Payment not found"));
             boolean success = result != null
-                    && "0".equals(String.valueOf(result.get("responseCode")));
+                    && "0".equals(String.valueOf(result.get("responseCode")))
+                    && result.get("data") != null;
             if (success) {
-                payment.setStatus(PaymentStatus.PAID);
-                payment.setPaidAt(LocalDateTime.now());
-                paymentRepository.save(payment);
-                User user = payment.getOrder().getUser();
-                addToCartService.clearActiveCartItems(user);
+                // Only perform order completion once. The frontend may poll this endpoint.
+                if (payment.getStatus() != PaymentStatus.PAID) {
+                    payment.setStatus(PaymentStatus.PAID);
+                    payment.setPaidAt(LocalDateTime.now());
+                    paymentRepository.save(payment);
+                    User user = payment.getOrder().getUser();
+                    addToCartService.clearActiveCartItems(user);
 
-                // Mark barcodes as sold for each ordered product
-                Order order = payment.getOrder();
-                orderItemDetailRepository.findByIdOrderId(order.getId())
-                        .forEach(item -> barCodeService.markBarcodesSold(
-                                item.getProduct().getId(),
-                                item.getQuantity()
-                        ));
+                    // Mark barcodes as sold for each ordered product
+                    Order order = payment.getOrder();
+                    orderItemDetailRepository.findByIdOrderId(order.getId())
+                            .forEach(item -> barCodeService.markBarcodesSold(
+                                    item.getProduct().getId(),
+                                    item.getQuantity()
+                            ));
+                }
             }
             return result != null ? result : Map.of("error", "Empty response from Bakong");
         } catch (Exception e) {

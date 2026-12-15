@@ -26,6 +26,12 @@ public interface SupportConversationRepository extends
     Optional<SupportConversation> findFirstByRequesterIdAndStatusNotOrderByCreatedAtDesc(
             UUID requesterId,SupportStatus excludedStatus);
 
+    boolean existsByRequesterIdAndAssignedAdminIdAndStatusNot(
+            UUID requesterId, UUID assignedAdminId, SupportStatus excludedStatus);
+
+    boolean existsByRequesterIdAndAssignedAdminIsNullAndStatusNot(
+            UUID requesterId, SupportStatus excludedStatus);
+
     // the shared queue every admin can see
     List<SupportConversation> findByStatusOrderByCreatedAtAsc(SupportStatus status);
 
