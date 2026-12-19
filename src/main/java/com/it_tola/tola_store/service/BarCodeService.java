@@ -17,4 +17,10 @@ public interface BarCodeService {
      * Called automatically when a payment is confirmed.
      */
     void markBarcodesSold(UUID productId, int quantity);
+
+    /** Deduct a quantity from a product's available stock. */
+    void reduceStock(UUID productId, int quantity);
+
+    /** Mark ordered barcodes sold and deduct their quantity from product stock. */
+    void fulfillOrder(UUID orderId);
 }

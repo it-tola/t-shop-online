@@ -453,16 +453,7 @@ public class PayWayPaymentServiceImpl implements PayWayPaymentService {
             }
 
             // 2. Mark barcodes as sold and decrement product inventory
-            orderItemDetailRepository.findByIdOrderId(order.getId())
-                    .forEach(item -> {
-                        Product product = item.getProduct();
-                        if (product != null) {
-                            barCodeService.markBarcodesSold(product.getId(), item.getQuantity());
-                            int currentStock = Optional.ofNullable(product.getAvailableStock()).orElse(0);
-                            product.setAvailableStock(Math.max(0, currentStock - item.getQuantity()));
-                            productRepository.save(product);
-                        }
-                    });
+            barCodeService.fulfillOrder(order.getId());
         }
         log.info("PayWay payment successfully completed for order: {}, tranId: {}",
                 order != null ? order.getId() : null, payment.getGatewayTransactionId());

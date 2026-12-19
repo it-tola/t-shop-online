@@ -1,25 +1,26 @@
 package com.it_tola.tola_store.util;
 
-import com.it_tola.tola_store.Repository.OrderRepository;
-import com.it_tola.tola_store.Repository.PaymentRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import java.security.SecureRandom;
 
 @Service
 public class GenerateCodeNumber {
 
-    @Autowired
-    private OrderRepository  orderRepository;
+    private static final String PREFIX = "TLK";
 
-    @Autowired
-    private PaymentRepository paymentRepository;
+    private final SecureRandom random = new SecureRandom();
+
     public String getCodeNumber() {
-        Long nextVal = orderRepository.getNextVal();
-        return "TLK" + String.format("%06d",nextVal);
+        return generateCode();
     }
 
-    public String generateCodeGetWay(){
-        Long nextVal = paymentRepository.getNextVal();
-        return "TLK" + String.format("%06d",nextVal);
+    public String generateCodeGetWay() {
+        return generateCode();
+    }
+
+    private String generateCode() {
+        int number = random.nextInt(1_000_000);
+        return PREFIX + String.format("%06d", number);
     }
 }

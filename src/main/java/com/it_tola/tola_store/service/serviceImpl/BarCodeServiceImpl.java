@@ -2,20 +2,24 @@ package com.it_tola.tola_store.service.serviceImpl;
 
 import com.it_tola.tola_store.Mapper.BarCodeMapper;
 import com.it_tola.tola_store.Repository.BarCodeRepository;
+import com.it_tola.tola_store.Repository.OrderItemDetailRepository;
 import com.it_tola.tola_store.Repository.ProductRepository;
-import com.it_tola.tola_store.common.entity.Product;
 import com.it_tola.tola_store.common.entity.ProductBarcode;
+import com.it_tola.tola_store.common.entity.OrderItemDetail;
+import com.it_tola.tola_store.common.entity.Product;
 import com.it_tola.tola_store.common.enums.BarcodeStatus;
 import com.it_tola.tola_store.dto.BarCodeDto;
 import com.it_tola.tola_store.exception.DuplicateResourceException;
 import com.it_tola.tola_store.exception.ResourceNotFoundException;
 import com.it_tola.tola_store.service.BarCodeService;
+import com.it_tola.tola_store.service.ProductService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -25,10 +29,12 @@ import java.util.UUID;
 public class BarCodeServiceImpl implements BarCodeService {
 
     private final BarCodeRepository barCodeRepository;
-    private final ProductRepository productRepository;
     private final BarCodeMapper barCodeMapper;
+    private final OrderItemDetailRepository orderItemDetailRepository;
+    private final ProductService productService;
+    private final ProductRepository productRepository;
 
-    // ─── Create ──────────────────────────────────────────────────────────────
+    // Create
 
     @Override
     @Transactional
@@ -65,7 +71,7 @@ public class BarCodeServiceImpl implements BarCodeService {
         return barCodeMapper.toDtoList(saved);
     }
 
-    // ─── Find by barcode (scan) ───────────────────────────────────────────────
+    // ─── Find by barcode (scan)
 
     @Override
     @Transactional(readOnly = true)
@@ -76,7 +82,7 @@ public class BarCodeServiceImpl implements BarCodeService {
         return barCodeMapper.toDto(pb);
     }
 
-    // ─── Mark sold on payment success ────────────────────────────────────────
+    // Mark sold on payment success
 
     @Override
     @Transactional
@@ -96,9 +102,28 @@ public class BarCodeServiceImpl implements BarCodeService {
         toUpdate.forEach(pb -> {
             pb.setStatus(BarcodeStatus.sold);
             pb.setUpdatedAt(LocalDate.now());
+            pb.setSoldDate(LocalDateTime.now());
         });
 
         barCodeRepository.saveAll(toUpdate);
         log.info("Marked {} barcode(s) as sold for product {}", toMark, productId);
+    }
+
+    @Override
+    @Transactional
+    public void fulfillOrder(UUID orderId) {
+        List<OrderItemDetail> items = orderItemDetailRepository.findByIdOrderId(orderId);
+        for (OrderItemDetail item : items) {
+            Product product = item.getProduct();
+            int quantity = item.getQuantity();
+            markBarcodesSold(product.getId(), quantity);
+            productService.reduceStock(product.getId(), quantity);
+        }
+    }
+
+    @Override
+    @Transactional
+    public void reduceStock(UUID productId, int quantity) {
+        productService.reduceStock(productId, quantity);
     }
 }

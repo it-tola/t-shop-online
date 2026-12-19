@@ -4,10 +4,14 @@ import com.it_tola.tola_store.Repository.*;
 import com.it_tola.tola_store.common.entity.*;
 import com.it_tola.tola_store.audit.annotation.Auditable;
 import com.it_tola.tola_store.common.enums.AuditActions;
+import com.it_tola.tola_store.common.enums.OrderStatus;
 import com.it_tola.tola_store.common.enums.PaymentMethod;
 import com.it_tola.tola_store.common.enums.PaymentStatus;
 import com.it_tola.tola_store.config.BaKongConfig;
 import com.it_tola.tola_store.dto.BaKongDto;
+import com.it_tola.tola_store.dto.request.CashPaymentRequest;
+import com.it_tola.tola_store.dto.response.CashPaymentResponse;
+import com.it_tola.tola_store.exception.ResourceNotFoundException;
 import com.it_tola.tola_store.infrastructure.BaKongInfrastructure;
 import com.it_tola.tola_store.service.AddToCartService;
 import com.it_tola.tola_store.service.BaKongService;
@@ -18,14 +22,16 @@ import kh.gov.nbc.bakong_khqr.model.IndividualInfo;
 import kh.gov.nbc.bakong_khqr.model.KHQRCurrency;
 import kh.gov.nbc.bakong_khqr.model.KHQRData;
 import kh.gov.nbc.bakong_khqr.model.KHQRResponse;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.interceptor.TransactionAspectSupport;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
@@ -35,14 +41,15 @@ import java.time.LocalDateTime;
 import java.util.Map;
 
 @Service
-@Slf4j
 @RequiredArgsConstructor
 public class BaKongServiceImpl extends BaKongConfig implements BaKongService {
 
     private final RestTemplate restTemplate = new RestTemplate();
+    @Qualifier("baKongConfig")
     private final BaKongConfig config;
     private final PaymentRepository paymentRepository;
     private final OrderRepository orderRepository;
+    @Getter
     private final ProductRepository productRepository;
     private final GenerateCodeNumber generateCodeNumber;
     private final OrderItemDetailRepository orderItemDetailRepository;
@@ -77,12 +84,7 @@ public class BaKongServiceImpl extends BaKongConfig implements BaKongService {
             if (payment == null) {
                 // First attempt: reserve stock once
                 for (OrderItemDetail item : orderItemDetailRepository.findByIdOrderId(dto.orderId())) {
-                    Product product = item.getProduct();
-                    if (product.getAvailableStock() < item.getQuantity()) {
-                        throw new RuntimeException("Product not enough stock");
-                    }
-                    product.setAvailableStock(product.getAvailableStock() - item.getQuantity());
-                    productRepository.save(product);
+                    barCodeService.reduceStock(item.getProduct().getId(), item.getQuantity());
                 }
 
                 payment = new Payment();
@@ -143,7 +145,6 @@ public class BaKongServiceImpl extends BaKongConfig implements BaKongService {
                     && "0".equals(String.valueOf(result.get("responseCode")))
                     && result.get("data") != null;
             if (success) {
-                // Only perform order completion once. The frontend may poll this endpoint.
                 if (payment.getStatus() != PaymentStatus.PAID) {
                     payment.setStatus(PaymentStatus.PAID);
                     payment.setPaidAt(LocalDateTime.now());
@@ -151,13 +152,7 @@ public class BaKongServiceImpl extends BaKongConfig implements BaKongService {
                     User user = payment.getOrder().getUser();
                     addToCartService.clearActiveCartItems(user);
 
-                    // Mark barcodes as sold for each ordered product
-                    Order order = payment.getOrder();
-                    orderItemDetailRepository.findByIdOrderId(order.getId())
-                            .forEach(item -> barCodeService.markBarcodesSold(
-                                    item.getProduct().getId(),
-                                    item.getQuantity()
-                            ));
+                    barCodeService.fulfillOrder(payment.getOrder().getId());
                 }
             }
             return result != null ? result : Map.of("error", "Empty response from Bakong");
@@ -199,4 +194,49 @@ public class BaKongServiceImpl extends BaKongConfig implements BaKongService {
 
         return info;
     }
+
+    @Override
+    @Transactional
+    public CashPaymentResponse payByCash(CashPaymentRequest cashPaymentRequest) {
+        Order order = orderRepository.findById(cashPaymentRequest.getOrderId())
+                .orElseThrow(() -> new ResourceNotFoundException("order not found"));
+        order.setOrderStatus(OrderStatus.DELIVERED);
+
+        if (paymentRepository.findByOrder(order).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This order already has a payment");
+        }
+        BigDecimal total = order.getTotalAmount().setScale(2, RoundingMode.HALF_UP);
+        BigDecimal received = cashPaymentRequest.getCashReceived().setScale(2, RoundingMode.HALF_UP);
+        if(received.compareTo(total) < 0){
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cash received (" + received + ") is less than the order total (" + total + ")");
+        }
+        BigDecimal change = received.subtract(total);
+        Payment payment = Payment.builder()
+                .order(order)
+                .paymentMethod(PaymentMethod.CASH)
+                .amount(total)
+                .status(PaymentStatus.PAID)
+                .transactionReference("CASH-" + order.getOrderNumber())
+                .paidAt(LocalDateTime.now())
+                .bakongMd5(null)
+                .build();
+        paymentRepository.save(payment);
+
+        if (order.getUser() != null) {
+            addToCartService.clearActiveCartItems(order.getUser());
+        }
+        barCodeService.fulfillOrder(order.getId());
+
+        return new CashPaymentResponse(
+                payment.getId(),
+                order.getId(),
+                order.getOrderNumber(),
+                total,
+                received,
+                change,
+                payment.getStatus().name(),
+                payment.getPaidAt()
+        );
+    }
+
 }

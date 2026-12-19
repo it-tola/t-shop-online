@@ -1,19 +1,18 @@
 package com.it_tola.tola_store.common.enums;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import lombok.Getter;
 
+@Getter
 public enum PaymentMethod {
     BAKONG("Bakong KHQR"),
-    ABA("ABA PayWay");
+    ABA("ABA PayWay"),
+    CASH("CASH");
 
     private final String displayName;
 
     PaymentMethod(String displayName) {
         this.displayName = displayName;
-    }
-
-    public String getDisplayName() {
-        return displayName;
     }
 
     @JsonCreator
@@ -27,6 +26,10 @@ public enum PaymentMethod {
         }
         if (clean.contains("BAKONG") || clean.contains("KHQR")) {
             return BAKONG;
+        }
+
+        if (clean.contains("CASH")){
+            return CASH;
         }
         for (PaymentMethod method : values()) {
             if (method.name().equalsIgnoreCase(clean)) {

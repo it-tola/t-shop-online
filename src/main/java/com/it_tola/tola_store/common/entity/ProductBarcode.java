@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
@@ -28,5 +29,7 @@ public class ProductBarcode extends BaseEntity{
     @Enumerated(EnumType.STRING)
     @Column(nullable = false,name = "barcode_status")
     private BarcodeStatus status = BarcodeStatus.unsold;
+
+    private LocalDateTime soldDate;
 
 }

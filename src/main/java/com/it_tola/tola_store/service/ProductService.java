@@ -29,6 +29,9 @@ public interface ProductService {
 
     Product setSalePrice(UUID id, Product  salePrice);
 
+    /** Deduct a quantity from a product's available stock. */
+    Product reduceStock(UUID productId, int quantity);
+
 //    Page<Product> getProduct(Map<String, String> param, Pageable pageable);
 
     List<ProductDto> getAllProducts();

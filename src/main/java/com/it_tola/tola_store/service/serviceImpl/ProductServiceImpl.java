@@ -72,6 +72,22 @@
             product.setUpdatedAt(LocalDate.now());
             return productRepository.save(product);
         }
+
+    @Override
+    @Transactional
+    public Product reduceStock(UUID productId, int quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Quantity must be greater than zero");
+        }
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + productId));
+        int availableStock = Optional.ofNullable(product.getAvailableStock()).orElse(0);
+        if (availableStock < quantity) {
+            throw new IllegalStateException("Product not enough stock: " + productId);
+        }
+        product.setAvailableStock(availableStock - quantity);
+        return productRepository.save(product);
+    }
     
         @Override
         @Auditable(actions = AuditActions.CREATE, module = "PRODUCT", description = "Uploaded Product Images")

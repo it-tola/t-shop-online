@@ -24,16 +24,6 @@ public class BrandServiceImpl implements BrandService {
 
     private final BrandRepository brandRepository;
 
-//    @Override
-//    @Transactional
-//    @Auditable(actions = AuditActions.CREATE, module = "BRAND", description = "Created Brand")
-//    public Brand create(Brand brand) {
-//        brand.setIsActive(true);
-//        brand.setCreatedAt(LocalDate.now());
-//        brand.setUpdatedAt(LocalDate.now());
-//        return brandRepository.save(brand);
-//    }
-
     @Override
     @Transactional
     @Auditable(actions = AuditActions.CREATE, module = "BRAND", description = "Created Brand")
@@ -79,21 +69,6 @@ public class BrandServiceImpl implements BrandService {
                 .orElseThrow(() -> new ResourceNotFoundException(message));
         return Optional.of(brand);
     }
-
-//    @Override
-//    @Transactional
-//    @Auditable(actions = AuditActions.UPDATE, module = "BRAND", description = "Updated Brand")
-//    public Brand update(UUID id, Brand brand) {
-//        String message = "Not Found Brand with id: " + id;
-//        Brand existing = brandRepository.findById(id)
-//                .orElseThrow(() -> new ResourceNotFoundException(message));
-//
-//        existing.setName(brand.getName());
-//        existing.setSlug(brand.getSlug());
-//        existing.setUpdatedAt(LocalDate.now());
-//
-//        return brandRepository.save(existing);
-//    }
 
     @Override
     @Transactional
